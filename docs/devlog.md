@@ -4,6 +4,55 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-11-28: The flaky findings test was its helper, not the board (#104 / PR #105)
+
+**Goal:** Fix #104: CI's findings test "4. chips and the arrow keys" now and then saw the black queen left on f6 after End and ArrowLeft. #104 (from my #97 diagnosis) blamed react-chessboard's animation.
+
+**Changes:**
+- **`frontend/e2e/fixtures.ts`:** `pieceOn` reads a square in one call that does not wait (`evaluateAll`).
+- **`frontend/src/components/EvidenceBoard.test.tsx`** (new, 7 tests): the real react-chessboard with animations on. It changes the position again 0, 1, 20, 75 and 140 ms into an animation, and makes many fast steps; every square ends on the given position. Two details:
+  - jsdom has no `matchMedia` and no layout, so the test stubs "no reduced motion" and a 50 px box for each square (an animating piece measures its square);
+  - fake timers drive the 150 ms animation.
+- **The #97 entry** gets a one-line correction.
+- **`CHANGELOG.md`:** a "Fixed" line under Unreleased.
+
+**Cause:**
+- **The race:** `pieceOn` read a square in two calls, `count()` and then `first().getAttribute("data-piece")`. After ArrowLeft, the queen's node on f6 is removed at the end of its 150 ms animation. When that happened between the two calls, Playwright's `getAttribute`, which waits for a matching element, waited for one that never came back. The `expect.poll` around it ran out of time and reported its previous result, `"bQ"`.
+- **Reduced motion:** it passed 40/40 in #97 because nothing is removed while the poll runs; that made the animation look guilty.
+
+**How it was found (no guessing):**
+1. **The component test** above passed on the unchanged code, so the board's state logic did not lose a position, even mid-animation.
+2. **A probe on a throwaway stack** (`bs104`, its own ports, `down -v` afterwards; `blindspot_db-data` untouched):
+   - it ran test 4's steps and logged every piece node added to or removed from a square, with timestamps;
+   - in a failing run, the queen's node left f6 189 ms after ArrowLeft and nothing changed afterwards. The poll still had "bQ" for 2 s, and a dump at the failure showed f6 empty and the whole board correct.
+3. **The same probe with a one-call helper** passed 3 × 40 of 40.
+
+**Decisions:**
+- **Decided by Gergo:** fix the helper; no board change and no upstream report, since react-chessboard is not at fault.
+  - Rejected: an extra board guard (skipping a running animation) as defence in depth, because no board failure was found.
+- **The board was not changed:** animations and reduced motion work as before.
+- **The component test stays.** It passed before the fix too, so it is not a failing-before test. It is the guard that the board itself ends on the given position with animations on. The failing-before evidence is the e2e repeat run below.
+- **No other helper reads in two calls** (checked in `frontend/e2e/`).
+
+**Verification:**
+- **The findings test**, pinned Playwright image, `CI=true`, `--repeat-each=40 --workers=4`, animations on:
+  - before, with `main`'s helper: **2 failed of 40** (4 of 40 in #97);
+  - after: **40, 40 and 40 passed** in three runs.
+- **The full e2e suite** once on the throwaway stack: 19 of 19.
+- **Frontend, in the pinned Node 26.13.1 image:**
+  - `npm test`: 204 tests, 7 new;
+  - `npm run lint`: clean;
+  - `prettier --check`: clean;
+  - `npm run build`: passes.
+  - The CSP guard passes unchanged.
+- CI on this PR.
+
+**Open points / risks:**
+- **No upstream report:** the board behaves correctly.
+- **Lesson learnt for e2e helpers:** read a value in one call that does not wait, and poll it. A count-then-read pair can hang on an element that disappears in between.
+
+**Links:** [#104](https://github.com/Gergo019/blindspot-chess/issues/104), [PR #105](https://github.com/Gergo019/blindspot-chess/pull/105), [#97](https://github.com/Gergo019/blindspot-chess/issues/97)
+
 ## 2026-11-28: Journey end-to-end checks (#97 / PR #103)
 
 **Goal:** The journey works end to end on the real stack, and stays accessible and within the CSP: Playwright scenarios on the demo data, with axe and the CSP guard on every new screen (ADR 0007, ADR 0008, #52, #74). Frontend and test code only.
@@ -69,7 +118,7 @@ Entry format: Goal, Changes, Decisions (with the reason and the alternative reje
 - **#104: a stale piece after a fast step.**
   - **What fails:** the existing findings test "4. chips and the arrow keys" can fail when the board's animation is still running (CI attempt 1).
   - **Locally:** 4 of 40 runs failed under load, and 40 of 40 passed with "reduce motion".
-  - **Cause:** react-chessboard's animation can leave a stale piece when the position changes during it.
+  - **Cause:** react-chessboard's animation can leave a stale piece when the position changes during it. **Corrected in #104:** wrong; the board was right, and the e2e helper `pieceOn` raced the animation (see that entry).
   - **Status:** on `main` already; a player stepping fast could see a wrong board for a moment. Until #104, a rerun of the failed job passes.
 - **Not reachable on the demo data:** a mastered lesson and a retry, because there is one fillable lesson and no unused position. They stay covered by `LessonServiceIT`, `lesson_mastery.feature` and `LessonScreen.test.tsx`.
 - **The journey sequence needs fresh demo data:** CI always starts a new stack; locally, `docker compose down -v` first.
