@@ -64,6 +64,13 @@ All notable changes to this project are documented here. The format follows [Kee
   - a `PuzzleBoard` (drag, click-click, a typed move, a promotion choice) joins the read-only `EvidenceBoard`;
   - "no gamification" is spelled out for the map: progress as evidence, no points, streaks, badges or locks.
 
+### Fixed
+
+- A flaky end-to-end test (#104). The cause was the test helper `pieceOn`, not the board.
+  - **The race:** the helper read a square in two calls, and when the board's animation removed the piece between them, it waited for an element that never came back.
+  - **The fix:** it now reads the square in one call that does not wait.
+  - **The board:** it always ends on the position it is given. A new component test with animations on checks that.
+
 ## [0.2.0] - 2026-11-21
 
 The web app: a read-only findings screen on a read-only API, tested end to end in a real browser, with the product rules written as executable features and the local stack hardened.
