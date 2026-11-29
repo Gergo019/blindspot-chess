@@ -4,7 +4,7 @@
 
 BlindSpot finds a mistake you keep making in your own games, lets you practise it on the positions where it happened, and then checks whether the lesson carries over to positions you have never seen.
 
-> Status: **v0.2.0: the web app.** A read-only findings screen on a read-only API, on top of Phase 1's import, analysis, hanging-piece detection and demo data (v0.1.0); tested end to end in a real browser, with the product rules written as Cucumber features. Next: the knight-fork detector (#26). No drills yet.
+> Status: **v0.2.0: the web app** is the latest release: a read-only findings screen on a read-only API, on top of Phase 1's import, analysis, hanging-piece detection and demo data (v0.1.0). **On `main`, not yet released:** the first slice of the [learning journey](#try-the-learning-journey) (Hanging Pieces, [ADR 0008](docs/decisions/0008-learning-journey.md)): lessons of "Find a safe move" puzzles made from your own findings, with a mastery check. Everything is tested end to end in a real browser, with the product rules written as Cucumber features. Next: the knight-fork detector (#26).
 
 ![The findings screen in the dark theme: a demo game seen from Black, the move 18… Rb6 as an orange arrow, the capturing knight marked in blue; on the right the blind-spot report (hanging piece in 5 of the last 20 rapid games, a pattern), the list of findings and the selected finding's facts](docs/images/findings-screen-dark.png)
 
@@ -21,7 +21,7 @@ BlindSpot finds a mistake you keep making in your own games, lets you practise i
 2. **Analyse** every move with a pinned Stockfish version and a fixed search budget, so results are reproducible.
 3. **Detect** two motifs that code can recognise reliably: *allowing a knight fork* and *leaving a piece hanging*. Each finding stores the line of moves that proves it.
 4. **Report** a pattern only with enough evidence: the motif in at least **3 distinct games among your last 20 eligible rapid games**, counted at most once per game, with the sample size shown. For example: *"You allowed a knight fork in 3 of your last 20 rapid games. Here are the three positions."* Below the threshold, show the individual examples and do not call them a pattern. The threshold is a starting heuristic, to be tuned after reviewing where the detector fires (for example in positions that were already lost, or after intentional sacrifices).
-5. **Drill** your own positions ("find a better move") with spaced repetition.
+5. **Drill** your own positions ("Find a safe move") in the lessons of a learning journey, with spaced repetition.
 6. **Test transfer** on several unseen puzzles with the same motif and a comparable rating from the Lichess puzzle database. Solving your old position might only mean you remember the move. Recognising the same threat on new boards is a better signal that you learned it; one puzzle makes a demo, several make a measurement.
 
 Openings are deliberately out of scope for v1: leaving "your" line is often fine, and the opponent may be the one who deviated.
@@ -53,7 +53,7 @@ The evaluation reports, per mode, unsupported claims (including examples that re
 ```
 ┌──────────────────────┐   REST   ┌──────────────────────────┐   REST   ┌────────────────────────────┐
 │ frontend (Phase 3)   ├─────────►│ backend                  ├─────────►│ analysis-service           │
-│ React + TypeScript   │          │ Java 25, Spring Boot 4.1 │          │ Python, FastAPI            │
+│ React + TypeScript   │          │ Java 25, Spring Boot 4.2 │          │ Python, FastAPI            │
 │ board-first UI       │          │ import, findings, drills │          │ python-chess + Stockfish   │
 └──────────────────────┘          └───────────┬──────────────┘          │ motif detection, verifier  │
                                               │ JPA + Flyway            └────────────────────────────┘
@@ -78,7 +78,7 @@ The evaluation reports, per mode, unsupported claims (including examples that re
 | Database design | Flyway migrations with check constraints, partial indexes, JSONB |
 | REST and service boundaries | backend calls the analysis service over REST; Lichess API integration |
 | Domain-Driven Design | bounded contexts, entities that guard their own invariants |
-| Testing | JUnit 5 unit tests (Surefire), Testcontainers integration tests (`*IT`, Failsafe) on real PostgreSQL, an end-to-end test that runs a known game through the backend, the real analysis service and Stockfish, and the Lichess import tested against recorded API responses (never the live API); Playwright end-to-end tests against the real stack with axe accessibility checks; planned: Cucumber acceptance tests |
+| Testing | JUnit 5 unit tests (Surefire), Testcontainers integration tests (`*IT`, Failsafe) on real PostgreSQL, an end-to-end test that runs a known game through the backend, the real analysis service and Stockfish, and the Lichess import tested against recorded API responses (never the live API); Playwright end-to-end tests against the real stack with axe accessibility checks; the product rules as Cucumber features |
 | React + TypeScript | `frontend/`: Vite, strict TypeScript, ESLint, Vitest + Testing Library, a WCAG contrast test over every theme colour pair, served by nginx as a non-root container |
 | CI/CD and containers | GitHub Actions, Docker multi-stage builds, Docker Compose; planned: Kubernetes manifests tested on kind |
 | Applied AI, measured | validated typed claims, and a measured experiment comparing templates with AI explanations (planned) |
@@ -102,7 +102,7 @@ docker compose up --build
 | Analysis service | no published port; only the backend calls it, on the Compose network. Its health (the pinned Stockfish version, depth, threads and hash size): `docker compose exec analysis-service python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`. `POST /analyze`: see [analysis-service](analysis-service/README.md) |
 | PostgreSQL | `localhost:5432` (db/user/password from `.env`) |
 
-**Demo (the default in `.env.example`):** `SPRING_PROFILES_ACTIVE=demo` loads 20 real rapid games from the [Lichess open database](https://database.lichess.org/) (January 2013, CC0) for a fictional player `demo` on the first start. The background analysis then works through them one at a time, in about 4 to 8 minutes depending on the machine (7.5 minutes measured on a fresh clone for v0.2.0, about 6 in CI). Afterwards the database holds 20 analysed games, with hanging-piece findings in 5 of them (`hanging-0.4`). No Lichess account or token is needed, and the demo profile never calls the Lichess API. **Open http://localhost:8081** to see the findings: the blind-spot report and the list fill in as the games are analysed. To look at them in the database instead:
+**Demo (the default in `.env.example`):** `SPRING_PROFILES_ACTIVE=demo` loads 20 real rapid games from the [Lichess open database](https://database.lichess.org/) (January 2013, CC0) for a fictional player `demo` on the first start. The background analysis then works through them one at a time, in about 4 to 8 minutes depending on the machine (7.5 minutes measured on a fresh clone for v0.2.0, about 6 in CI). Afterwards the database holds 20 analysed games, with hanging-piece findings in 5 of them (`hanging-0.4`). The puzzles for the [learning journey](#try-the-learning-journey) are then prepared from those findings in the background, which takes a few more minutes. No Lichess account or token is needed, and the demo profile never calls the Lichess API. **Open http://localhost:8081** to see the findings: the blind-spot report and the list fill in as the games are analysed. To look at them in the database instead:
 
 ```bash
 docker compose exec db psql -U blindspot -d blindspot -c \
@@ -145,6 +145,25 @@ cd analysis-service && docker build --target test -t analysis-test . && docker r
 
 The findings screen (#24, screenshot at the top): the blind-spot report, your findings, and for the selected one the board before your move, the evidence line to step through (chips, arrow keys), the engine's best move on request, the game's moves and how the finding was produced. Each finding has its own address (`/findings/:id`). Dark is the default; the toggle in the header switches to the light theme and the choice is remembered. For frontend development without Docker (Node 26, the version in `frontend/.nvmrc`), see [frontend](frontend/README.md).
 
+The Journey (on `main`, not yet released; [ADR 0008](docs/decisions/0008-learning-journey.md), screens in the [ADR 0007 amendment](docs/decisions/0007-frontend-board-and-visual-identity.md#amendment-2026-11-21-the-journey-and-an-interactive-board)):
+- **The map** (`/journey`, #95): the Hanging Pieces unit with its five lessons as a path in a recommended order. Every lesson is open, and each shows its state in words: "4 of 5 positions solved first try", "Mastered", or "2 more positions needed". The unit card is the blind-spot report's line.
+- **A lesson** (`/journey/lessons/:unit/:number`, #96): its puzzles one at a time, practice first, then a mastery check of two puzzles. Each puzzle asks you to find a safe move in a position from your own games, on an interactive board (#94). Opening a lesson only reads it; "Start lesson" assigns its positions.
+- **After an answer:** "Correct" or "Not this one", what the move costs and the line that refutes it, the engine's move, and the move you played in the game, shown on the board as on the findings screen. Answers are checked on the server against a stored verdict for every legal move, so any move that loses less than 0.1 of the winning chances is correct, not only the engine's choice.
+- **The mastery check:** one try per puzzle, so a check move is sent only after "Submit move". Both check puzzles right on that try master the lesson. A failed check can be retried only on 2 positions not used in any lesson yet; otherwise the lesson says how many more positions a retry needs.
+- **The result:** per position, solved first try or not, with a link to its finding (#100) and its game on Lichess; whether the lesson is mastered; and plainly that these are your own positions, so this is practice and not a transfer test.
+- **No gamification:** no points, streaks, badges, timers or locks. Progress comes only from solving puzzles.
+
+### Try the learning journey
+
+On `main`, not yet released. After `docker compose up` with the demo profile and the demo analysis (above), wait a few more minutes while the puzzles are prepared in the background (`frontend/e2e/wait-for-demo.sh` waits for both).
+
+1. Open http://localhost:8081/journey and choose lesson 1, the recommended one.
+2. Press "Start lesson".
+3. Solve the puzzles: drag a piece, click the piece and then the target square, or type the move (SAN or UCI) in "Your move".
+4. Read the result.
+
+**Demo limits:** the 5 demo findings give 5 positions, so only lesson 1 can be filled; lessons 2 to 5 say how many more positions they need. Lesson 1 uses all 5, so a failed mastery check cannot be retried on the demo data: no positions are left, and the result says how many a retry needs. `docker compose down -v` starts over.
+
 ### End-to-end tests
 
 Playwright tests (`frontend/e2e/`) drive the real stack with the 20 demo games in Chromium.
@@ -172,7 +191,7 @@ On Linux, use `--network host -e E2E_BASE_URL=http://localhost:8081` instead of 
 
 ### Product rules as features
 
-The business rules are written as Cucumber features in plain product language in [`backend/src/test/resources/features/`](backend/src/test/resources/features): when a repeated mistake counts as a pattern (3 distinct games among the last 20 analysed rapid games, once per game, the sample size always reported), that only verified template explanations are shown, that kinds of mistake without a detector are not reported, and that a drill accepts every move losing less than 0.1 and refuses illegal ones (through the training service until the drill API exists). The steps seed data through the repositories and check everything through the real HTTP API against PostgreSQL (Testcontainers). They run with the other integration tests: `cd backend && mvn verify` (or only them: `mvn verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=BusinessRulesIT`).
+The business rules are written as Cucumber features in plain product language in [`backend/src/test/resources/features/`](backend/src/test/resources/features): when a repeated mistake counts as a pattern (3 distinct games among the last 20 analysed rapid games, once per game, the sample size always reported), that only verified template explanations are shown, that kinds of mistake without a detector are not reported, that a drill accepts every move losing less than 0.1 and refuses illegal ones, and when a lesson is mastered (both check puzzles right on their one try, a retry only on unused positions, a passed lesson stays passed). The steps seed data through the repositories and run against PostgreSQL (Testcontainers): the findings rules through the real HTTP API, the drill and lesson rules through the training services. They run with the other integration tests: `cd backend && mvn verify` (or only them: `mvn verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=BusinessRulesIT`).
 
 ### Read API
 
@@ -194,6 +213,20 @@ curl -s "localhost:8081/api/findings?motif=HANGING_PIECE&size=5"
 - **Whose data:** until there is sign-up, the configured player: the `demo` user with the demo profile, otherwise `LICHESS_USERNAME`. With neither, the report and the list are empty.
 - **Errors** are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`): 400 for a bad parameter, 404 for an unknown id (or one of another player), 405 for anything but GET. They never contain exception messages or stack traces.
 
+### Journey API
+
+On `main`, not yet released (#90, [ADR 0008](docs/decisions/0008-learning-journey.md#api)). These are the first endpoints that change data, and there is no sign-in yet ([#60](https://github.com/Gergo019/blindspot-chess/issues/60)), which is one more reason the stack is for local use only.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/journey` | The map: the unit's lessons with their states, the recommended one, positions solved first try, positions still needed and whether a retry is available |
+| `GET /api/lessons/{unit}/{number}` | A lesson, for example `/api/lessons/hanging-piece/1`: the explanation and the items in position order. The solution (the game, the evidence line, the finding's id) only for answered items |
+| `POST /api/lessons/{unit}/{number}` | Starts the lesson (assigns its positions; idempotent), or the retry of a failed check if 2 unused positions exist |
+| `POST /api/lessons/{unit}/{number}/items/{position}/answer` | `{"moveUci": "..."}` → correct or not, the move's verdict and refutation, the engine's move, the accepted moves, the game's move and evidence line |
+
+- **The POSTs take only `application/json`** (anything else is 415), so a cross-site form cannot reach them.
+- **Errors**, as problem details: 409 for a second answer to a check puzzle, 400 for a move that is not legal, 404 for an unknown lesson or an answer to a lesson that is not started.
+
 ## Data model
 
 ```
@@ -202,24 +235,28 @@ users ──< chess_accounts ──< games ──< move_evaluations ──< mist
   └───────────────────────────< drills >─────────────────────────┘  └──< drill_preparations
                                   │      (OWN_GAME from a finding, or TRANSFER from a puzzle)
                                   ├──< drill_move_verdicts   (one per legal move, from POST /judge)
-                                  └──< drill_attempts
+                                  ├──< drill_attempts        (each one a lesson answer or a review)
+                                  └─── lesson_items >── lesson_assignments  (one per user and lesson)
 ```
 
 **Drills** (#36, [ADR 0008](docs/decisions/0008-learning-journey.md)):
 - **Preparation:** a background job turns each finding into a "Find a safe move" drill. It asks the analysis service to judge every legal move of the position before the mistake (`POST /judge`), and stores the drill together with all its verdicts, or nothing.
 - **Answers:** an answer is checked by looking the move up in those verdicts. It is correct when it loses less than 0.1 of the winning chances. A move without a verdict is not legal and is refused, with nothing recorded. Reviews follow SM-2.
 - **Failures:** a position whose judging exceeded the service's time budget, timed out or could not be stored is retried after `DRILL_PREPARATION_RETRY_AFTER` (`drill_preparations`). One the service rejects, or whose verdicts accept the game's mistake, is skipped for good.
-- There is no drill API or screen yet; they come with the learning journey.
+- **Lessons** (#88, #89; on `main`, not yet released): a lesson assignment holds a user's lesson and when its mastery check was passed (`mastered_at`); its lesson items are the drills in it, practice or check, and a drill belongs to at most one lesson. Whether a puzzle was solved first try is derived from `drill_attempts`, never counted separately, and the database allows one attempt per check puzzle. The drills reach players through the [Journey API](#journey-api) and the [Journey screens](#web-app).
+- **Not built yet:** "See the capture" drills (the second task in ADR 0008), the `TRANSFER` drills from unseen puzzles, and a screen for the SM-2 review queue. Lesson answers are scheduled by SM-2 already.
 
 ## Roadmap
 
 **v0.2.0** (2026-11-21) brought the read-only findings screen forward, before Phase 2's detectors, so the existing findings can be seen and checked on a board ([ADR 0007](docs/decisions/0007-frontend-board-and-visual-identity.md)): ADR 0007 ([#49](https://github.com/Gergo019/blindspot-chess/issues/49)) ✓ → frontend scaffold and theme ([#50](https://github.com/Gergo019/blindspot-chess/issues/50)) ✓ → findings and patterns API ([#51](https://github.com/Gergo019/blindspot-chess/issues/51)) ✓ → findings screen ([#24](https://github.com/Gergo019/blindspot-chess/issues/24)) ✓ → Playwright tests ([#52](https://github.com/Gergo019/blindspot-chess/issues/52)) ✓ → Cucumber features for the product rules ✓.
 
-**Next:** the knight-fork detector ([#26](https://github.com/Gergo019/blindspot-chess/issues/26)), then the cause and defence facts for hanging pieces ([#34](https://github.com/Gergo019/blindspot-chess/issues/34)).
+**On `main`, not yet released:** the learning journey's first slice (Phase 3 below).
+
+**Next:** the knight-fork detector ([#26](https://github.com/Gergo019/blindspot-chess/issues/26)), then the cause and defence facts for hanging pieces ([#34](https://github.com/Gergo019/blindspot-chess/issues/34)). Also still open: the rest of the journey (below), and sign-in with Spring Security ([#60](https://github.com/Gergo019/blindspot-chess/issues/60)), needed before any hosted demo now that the journey's endpoints change data.
 
 - [x] **Phase 1, pipeline** (v0.1.0): background import of recent completed Lichess rapid games (bounded, deduplicated by game id) ✓, `POST /analyze` with pinned Stockfish ✓, background analysis of imported games ✓, seeded demo data from the open database ✓. **Done when** CI sends one known finished game through backend → analysis service → Stockfish and asserts the expected motif comes back with a replayable line.
 - [ ] **Phase 2, findings**: detectors for the two motifs with evidence lines, the pattern report and its evidence threshold
-- [ ] **Phase 3, practice**: board-first React screen ✓ (v0.2.0), Playwright tests ✓ (v0.2.0), own-game and transfer drills inside a learning journey of motif units ([#74](https://github.com/Gergo019/blindspot-chess/issues/74), [ADR 0008](docs/decisions/0008-learning-journey.md)). Slice 1, Hanging Pieces: ADR 0008 ([#77](https://github.com/Gergo019/blindspot-chess/issues/77)) ✓ → per-move verdicts in the analysis service ([#78](https://github.com/Gergo019/blindspot-chess/issues/78)) ✓ → drills with accepted moves and verdicts ([#36](https://github.com/Gergo019/blindspot-chess/issues/36)) ✓ → the journey's backend, board and screens
+- [ ] **Phase 3, practice**: board-first React screen ✓ (v0.2.0), Playwright tests ✓ (v0.2.0), own-game and transfer drills inside a learning journey of motif units ([#74](https://github.com/Gergo019/blindspot-chess/issues/74), [ADR 0008](docs/decisions/0008-learning-journey.md)). Slice 1, Hanging Pieces: ADR 0008 ([#77](https://github.com/Gergo019/blindspot-chess/issues/77)) ✓ → per-move verdicts in the analysis service ([#78](https://github.com/Gergo019/blindspot-chess/issues/78)) ✓ → drills with accepted moves and verdicts ([#36](https://github.com/Gergo019/blindspot-chess/issues/36)) ✓ → lesson model, service and API ([#88](https://github.com/Gergo019/blindspot-chess/issues/88), [#89](https://github.com/Gergo019/blindspot-chess/issues/89), [#90](https://github.com/Gergo019/blindspot-chess/issues/90)) ✓ → interactive `PuzzleBoard` ([#94](https://github.com/Gergo019/blindspot-chess/issues/94)) ✓ → journey map ([#95](https://github.com/Gergo019/blindspot-chess/issues/95)) ✓ → lesson and result screens ([#96](https://github.com/Gergo019/blindspot-chess/issues/96)) ✓ → finding link in the result ([#100](https://github.com/Gergo019/blindspot-chess/issues/100)) ✓ → Playwright, axe and CSP checks for the journey ([#97](https://github.com/Gergo019/blindspot-chess/issues/97)) ✓; on `main`, not yet released. Still to come: "See the capture" drills, the transfer test on unseen puzzles, and the SM-2 review queue screen
 - [ ] **Phase 4, explanations**: typed claims and templates, then the `LLM_FREE` / `LLM_FACTS` experiment and its evaluation report
 - [ ] **Phase 5, operations**: Cucumber acceptance suite (product-rule features ✓ in v0.2.0), Kubernetes manifests, hosted demo
 
