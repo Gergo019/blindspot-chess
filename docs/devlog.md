@@ -4,6 +4,44 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-11-29: The README describes the learning journey (PR #106)
+
+**Goal:** the README still described v0.2.0 ("No drills yet"), although the journey's first slice (#74, ADR 0008) is merged on `main`. CONTRIBUTING asks the README to describe the project today. Docs only, no issue.
+
+**Changes (README only):**
+- **Status line:** v0.2.0 stays the latest release; the journey is "on `main`, not yet released".
+- **Coaching loop:** step 5 is "Find a safe move".
+- **Getting started and web app:** the demo's drill preparation; the Journey screens; a new "Try the learning journey" with the demo limits (only lesson 1 fills; a failed check cannot be retried).
+- **Product rules as features:** the lesson rules added. The drill and lesson features run through the training services, not the HTTP API.
+- **New "Journey API" section.**
+- **Data model:** the lesson tables; what is not built yet.
+- **Roadmap:** Phase 3 and "Next" (#60 added).
+- **Small facts:** Spring Boot 4.2 in the diagram; Cucumber no longer "planned".
+
+**Decisions:**
+- **"On `main`, not yet released" everywhere the journey is named.** There is no tag after v0.2.0, so the README must not suggest a release. Rejected: naming a v0.3.0 in advance.
+- **No screenshots of the map or a lesson.** The findings screenshots were taken by hand with headless Chrome (the #24 and #50 entries), and there is no script to repeat that in the same way. Rejected: taking new ones by a one-off method no one could repeat.
+- **No CHANGELOG line:** CONTRIBUTING asks for one only for notable changes, and this one adds no feature.
+- **Left out because not true yet:**
+  - "See the capture" drills;
+  - the transfer test on unseen puzzles;
+  - the SM-2 review queue screen;
+  - sign-in and Spring Security (#60);
+  - the knight-fork detector (#26);
+  - the cause and defence facts (#34).
+
+  They are named only as still open.
+
+**Verification:**
+- Every claim was checked against ADR 0008 with its three amendments, the ADR 0007 amendment, and the code. That covers the map and result texts in `LessonPath.tsx` and `LessonResult.tsx`, "Your move" in `PuzzleBoard`, the endpoints in `JourneyController`, migrations V6 and V7, and the demo wait in `wait-for-demo.sh`.
+- A script checked every relative link and anchor in the README: all resolve. The issue numbers were checked with `gh issue view`.
+
+**Open points / risks:**
+- **Stale comments in the Cucumber steps:** `DrillAnswerSteps`, `LessonSteps` and the text of `lesson_mastery.feature` still say there is no lesson API yet (#90). The steps do go through the services, which the README now says. Updating that text is a test change, left out of this docs PR.
+- **Retag:** once the journey is tagged, its "on `main`, not yet released" lines change to the version.
+
+**Links:** #74, ADR 0008, ADR 0007 (amendment of 2026-11-21), PR #106.
+
 ## 2026-11-28: The flaky findings test was its helper, not the board (#104 / PR #105)
 
 **Goal:** Fix #104: CI's findings test "4. chips and the arrow keys" now and then saw the black queen left on f6 after End and ArrowLeft. #104 (from my #97 diagnosis) blamed react-chessboard's animation.
