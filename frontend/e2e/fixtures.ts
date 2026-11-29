@@ -54,9 +54,16 @@ export function board(page: Page): Locator {
   return page.getByTestId("board");
 }
 
-export async function pieceOn(page: Page, square: string): Promise<string | null> {
-  const piece = board(page).locator(`[data-square="${square}"] [data-piece]`);
-  return (await piece.count()) === 0 ? null : piece.first().getAttribute("data-piece");
+/**
+ * Reads the square in ONE call that does not wait (#104). Reading it in two (`count()`, then
+ * `first().getAttribute()`) raced the board's animation: when the piece was removed between the two calls,
+ * Playwright's auto-waiting `getAttribute` waited for an element that never came back, and an
+ * `expect.poll` around it timed out reporting the value before. Callers poll this until it matches.
+ */
+export function pieceOn(page: Page, square: string): Promise<string | null> {
+  return board(page)
+    .locator(`[data-square="${square}"] [data-piece]`)
+    .evaluateAll((pieces) => pieces[0]?.getAttribute("data-piece") ?? null);
 }
 
 /** Opens the findings screen and waits until a finding is shown. */
