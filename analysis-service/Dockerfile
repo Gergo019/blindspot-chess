@@ -6,7 +6,7 @@
 # release assets: https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
 # Base images are pinned by digest (multi-platform index, so the same pin builds on
 # amd64 CI and arm64 Macs); Dependabot proposes digest updates as explicit PRs.
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS stockfish
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS stockfish
 ARG TARGETARCH
 ARG STOCKFISH_VERSION=19
 ARG STOCKFISH_SHA256_AMD64=9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
@@ -28,7 +28,7 @@ RUN set -eu; \
     cp /tmp/stockfish/Copying.txt /usr/local/share/stockfish-COPYING.txt
 
 # ---- Runtime base ----
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 ARG STOCKFISH_VERSION=19
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
