@@ -9,8 +9,8 @@ Feature: A lesson is mastered by solving its check puzzles on the first try
   me how many more it needs. A check whose position a re-analysis removed cannot be passed any more; it is
   retried the same way.
 
-  There are no lesson screens yet: these steps go through the lesson service. They move to the HTTP API
-  with the lesson endpoints (#90).
+  These steps go through the lesson service on purpose, to test the rules themselves. The lesson
+  screens and endpoints (#90) are tested by JourneyApiIT and the end-to-end journey spec.
 
   Background:
     Given I left a piece hanging in 5 positions that are ready as puzzles
