@@ -4,6 +4,43 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-03: The two-week rule enforced by a Dependabot cooldown (PR #110)
+
+**Goal:** "new releases wait at least two weeks unless they are security releases" was checked by hand. Without a cooldown, Dependabot replaces the weekly grouped PRs each week with the newest versions, so a PR was almost never two weeks old: #83 and #84 were closed unmerged. Config and docs only, no issue.
+
+**Changes:**
+- **`.github/dependabot.yml`:**
+  - `cooldown: default-days: 14` on maven, pip, npm and github-actions;
+  - `cooldown: default-days: 7` on docker and docker-compose;
+  - groups, schedules and ignore rules unchanged.
+- **`CONTRIBUTING.md`:** a new "Dependencies" part.
+
+**What the cooldown does** (GitHub's options reference, read on 2026-12-03):
+- A version is proposed only N days after its release.
+- **Security updates are not delayed:** the cooldown is for version updates only.
+- **`default-days` covers all six ecosystems here.** The `semver-*-days` options exist only for maven, pip and npm, and one number is enough.
+
+**Decisions:**
+- **The cooldown also delays Docker digests.** The docs are silent on this, but dependabot-core's Docker update checker holds back a new digest of the same tag. It was added in dependabot-core #15354 (June 2026) and uses Docker Hub's verified push date (#16143). Our images are all on Docker Hub. With 14 days and the monthly schedule, a patched base image could arrive about 45 days after its push.
+  - **Decided by Gergo:** docker and docker-compose wait 7 days.
+  - **Rejected:**
+    - 14 days, because patched images would arrive too late;
+    - no cooldown, which means GitHub's built-in 3 days.
+  - **Side effect:** the cooldown cannot tell tags from digests for Docker, so a new image tag also waits 7 days, not 14.
+- **Merge a green Dependabot PR without counting dates:** the cooldown already did that.
+
+**Verification:**
+- The YAML parses.
+- It validates against the SchemaStore `dependabot-2.0` schema with 0 errors.
+- GitHub's own Dependabot config check, in the repository's Security settings, could not be run from here.
+
+**After merging:**
+- Comment `@dependabot recreate` on #108 (npm) and #109 (pip), so that they are rebuilt with the cooldown.
+- **Not documented:** whether recreate re-reads the new config. GitHub's comment-command reference only says it "Recreates the pull request". If they come back unchanged, close them and let the next weekly run open new ones.
+- **#107** (Docker, opened 2026-12-01 under the old config) is not part of this plan. Its digests were not checked against any cooldown. Whether to recreate it as well is left open.
+
+**Links:** PR #110, #83, #84, the [Dependabot options reference](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-).
+
 ## 2026-11-29: The README describes the learning journey (PR #106)
 
 **Goal:** the README still described v0.2.0 ("No drills yet"), although the journey's first slice (#74, ADR 0008) is merged on `main`. CONTRIBUTING asks the README to describe the project today. Docs only, no issue.

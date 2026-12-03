@@ -3,11 +3,18 @@ version: 2
 # One grouped pull request per ecosystem instead of one per dependency.
 # Java LTS and Python upgrades are done by hand (see docs/devlog.md,
 # "Post-merge cleanup"), so their base images only get the updates below.
+#
+# The two-week rule (CONTRIBUTING, "Dependencies"): a new release is proposed only once it is at
+# least 14 days old (`cooldown`, counted from its release). Security updates are not delayed:
+# cooldown applies to version updates only. Docker images wait 7 days instead, new tags and new
+# digests alike (see the docker entry).
 updates:
   - package-ecosystem: maven
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     groups:
       all:
         patterns: ["*"]
@@ -17,6 +24,8 @@ updates:
     directories: [/analysis-service, /tools/demo-data]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     groups:
       all:
         patterns: ["*"]
@@ -25,6 +34,8 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     groups:
       all:
         patterns: ["*"]
@@ -44,6 +55,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 14
     groups:
       all:
         patterns: ["*"]
@@ -52,6 +65,11 @@ updates:
     directories: [/backend, /analysis-service, /frontend]
     schedule:
       interval: monthly
+    # 7 days, not 14 (decided by Gergo): the cooldown also holds back a new digest of the same tag,
+    # and new digests are how patched base images arrive. 14 days plus the monthly schedule would
+    # delay them by up to about 45 days.
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ["*"]
@@ -80,6 +98,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # 7 days, as for the docker entry above: the database image is updated by digest too.
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ["*"]

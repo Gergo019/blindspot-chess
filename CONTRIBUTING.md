@@ -46,6 +46,13 @@ These shape design and tests more than any Git convention. Rules about what a pl
 - No secrets in Git. New settings go into `.env.example` with a comment; a leaked secret is rotated immediately.
 - No `TODO` without an issue number (`// TODO(#34): ...`).
 
+## Dependencies
+
+- **New releases wait at least two weeks, unless they are security releases.** Dependabot enforces it with a `cooldown` in [`.github/dependabot.yml`](.github/dependabot.yml): it proposes a version only once it is 14 days old. Security updates are not delayed.
+- **Docker images wait 7 days**, new tags and new digests alike. The cooldown also holds back a new digest of the same tag, and new digests are how patched base images arrive.
+- **An open Dependabot PR:** merge it once its checks are green. Its versions already passed the cooldown, so there are no dates to count by hand. If it needs a fix or a decision, that goes into a follow-up PR with the devlog entry (see below).
+- **Upgrades by hand** (Java LTS, Python, Playwright and its image) follow the same rule, checked by hand and noted in the devlog.
+
 ## Documentation and releases
 
 - The README describes how to run the project *today*; a change that alters setup updates it in the same PR.
