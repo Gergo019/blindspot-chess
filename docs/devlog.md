@@ -4,6 +4,32 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-04: SECURITY.md and frontend/README.md describe the learning journey (PR #115)
+
+**Goal:** close the two stale texts the #111 entry below lists as open points. Docs only.
+
+**Changes:**
+- **`SECURITY.md`:** said anyone who can reach the backend "can read all imported games and findings". It now names the two write endpoints since #90:
+  - `POST /api/lessons/{unit}/{number}` starts a lesson or a retry;
+  - `.../items/{position}/answer` records an answer, and a check answer is final.
+
+  They take only `application/json`, and every other endpoint only reads.
+- **`frontend/README.md`:**
+  - **intro:** Findings (unchanged), Games (a placeholder) and Journey (map, lesson, result with finding links);
+  - **keyboard:** one sentence for lessons;
+  - **structure:** `PuzzleBoard`, `moveInput.ts`, `boardLook.ts`, `BoardArrows.tsx`, `src/journey/` and `src/lesson/`.
+
+**Decisions:**
+- **Only what the code shows.** The two `@PostMapping`s in `JourneyController` are the only writes. Every other mapping is a GET, there is no actuator, and imports and analysis are scheduled jobs.
+- **No new promise about authentication:** the #60 pointer stays as it was.
+- **The #111 entry is left as it is:** its open points are history.
+
+**Verification:**
+- `prettier --check` on `frontend/README.md` in the pinned Node image passes. `SECURITY.md` is outside Prettier's scope.
+- CI passes on the last commit.
+
+**Links:** PR #115, PR #111, #90.
+
 ## 2026-12-03: Stale "no API yet" text in the Cucumber steps (PR #111)
 
 **Goal:** the drill and lesson steps and their features still said there was no drill or lesson API yet. The lesson endpoints exist since #90. Listed as left over in the README entry below (PR #106). Text only.
