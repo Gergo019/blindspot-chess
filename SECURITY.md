@@ -11,7 +11,7 @@ You can expect an acknowledgement within a week. This is a one-person project, s
 
 ## What this project is
 
-BlindSpot is a **portfolio project meant to run locally** (`docker compose up`). It has **no authentication yet**: anyone who can reach the backend can read all imported games and findings. That is acceptable only because the stack is local:
+BlindSpot is a **portfolio project meant to run locally** (`docker compose up`). It has **no authentication yet**: anyone who can reach the backend can read all imported games, findings and lessons, and can also change data for the configured player. Since #90, `POST /api/lessons/{unit}/{number}` starts a lesson or a retry of its mastery check, and `POST /api/lessons/{unit}/{number}/items/{position}/answer` records an answer (an answer to a check puzzle is final). These POSTs accept only `application/json`, so a cross-site form cannot send them; every other endpoint only reads. That is acceptable only because the stack is local:
 
 - Every published port is bound to `127.0.0.1`, and the analysis service publishes no port at all ([docker-compose.yml](docker-compose.yml)).
 - The default database password in `.env.example` is for local use. **Change `POSTGRES_PASSWORD` (and review every setting in `.env`) before any deployment.**
