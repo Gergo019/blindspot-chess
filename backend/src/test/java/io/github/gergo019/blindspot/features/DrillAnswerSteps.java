@@ -36,7 +36,9 @@ import io.github.gergo019.blindspot.training.Judgement;
 
 /**
  * Steps for drill_answers.feature (#36). Data is seeded through the repositories; answers go through
- * {@link DrillService}, because there is no drill API yet (it comes with the lesson screens, ADR 0008). The
+ * {@link DrillService}, to test the answer rule directly. Over HTTP, a drill is answered only inside a lesson:
+ * the lesson answer endpoint goes through {@code LessonService} to the same {@code Drill.answer} lookup, and is
+ * covered by {@code JourneyApiIT} and the end-to-end journey spec ({@code frontend/e2e/journey.spec.ts}). The
  * player and the empty database come from {@link BusinessRuleSteps}' hook.
  */
 public class DrillAnswerSteps {

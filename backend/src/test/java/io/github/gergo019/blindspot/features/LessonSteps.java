@@ -34,9 +34,10 @@ import io.github.gergo019.blindspot.training.LessonService.State;
 
 /**
  * Steps for lesson_mastery.feature (#89). Positions are seeded through the repositories, as prepared drills
- * with {@link TestData#forkJudgement()}'s verdicts; everything else goes through {@link LessonService},
- * because there is no lesson API yet (#90). A re-analysis is played by deleting findings, as the analysis
- * does before it stores new ones. The player and the empty database come from {@link BusinessRuleSteps}' hook.
+ * with {@link TestData#forkJudgement()}'s verdicts; everything else goes through {@link LessonService}, to
+ * test the business rules directly. The HTTP surface (#90) is covered by {@code JourneyApiIT} and the
+ * end-to-end journey spec ({@code frontend/e2e/journey.spec.ts}). A re-analysis is played by deleting
+ * findings, as the analysis does before it stores new ones. The player and the empty database come from {@link BusinessRuleSteps}' hook.
  */
 public class LessonSteps {
 

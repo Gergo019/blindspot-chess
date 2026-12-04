@@ -4,6 +4,30 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-03: Stale "no API yet" text in the Cucumber steps (PR #111)
+
+**Goal:** the drill and lesson steps and their features still said there was no drill or lesson API yet. The lesson endpoints exist since #90. Listed as left over in the README entry below (PR #106). Text only.
+
+**Changes:**
+- **Javadoc:** `LessonSteps` and `DrillAnswerSteps`.
+- **Feature descriptions:** `lesson_mastery.feature` and `drill_answers.feature`.
+
+No step logic, scenario, import or test data changed.
+
+**Decisions:**
+- **The steps keep going through `LessonService` and `DrillService` on purpose:** they test the rules directly. The HTTP surface is covered by `JourneyApiIT` and the end-to-end journey spec.
+- **How a drill is answered, checked in the code:** over HTTP only inside a lesson (`JourneyController` → `LessonService` → `LessonAssignment` → `LessonItem` → `Drill.answer`). `DrillService.answer`, an answer outside a lesson, has no endpoint and no caller outside the steps. The new text says exactly that, rather than "answered through the lesson endpoint via DrillService".
+
+**Verification:** `mvn verify` in the pinned Maven image passes:
+- 135 unit tests and 187 integration tests, none failing or skipped;
+- the 33 Cucumber scenarios of `BusinessRulesIT`.
+
+**Open points:** two more texts are stale and were left out of this PR:
+- **`frontend/README.md`** still describes only the findings screen on "the read-only API".
+- **`SECURITY.md`** says anyone who can reach the backend "can read all imported games and findings". Since #90 they can also start lessons and answer puzzles.
+
+**Links:** PR #111, #90, PR #106.
+
 ## 2026-12-03: The two-week rule enforced by a Dependabot cooldown (PR #110)
 
 **Goal:** "new releases wait at least two weeks unless they are security releases" was checked by hand. Without a cooldown, Dependabot replaces the weekly grouped PRs each week with the newest versions, so a PR was almost never two weeks old: #83 and #84 were closed unmerged. Config and docs only, no issue.

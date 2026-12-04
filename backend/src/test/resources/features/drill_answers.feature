@@ -5,8 +5,8 @@ Feature: A drill accepts every good-enough move
   only right answer. The verdict is looked up, never guessed, so a wrong answer always comes with the
   line that refutes it. A move that is not legal in the position is refused and does not count.
 
-  There is no drill screen yet: these steps answer through the training service. They move to the
-  HTTP API with the lesson screens (ADR 0008).
+  These steps answer through the training service on purpose, to test the rule itself. In the app, a
+  drill is answered inside a lesson, which JourneyApiIT and the end-to-end journey spec test.
 
   Background:
     Given I left a piece hanging with Nxe5 in one of my games
