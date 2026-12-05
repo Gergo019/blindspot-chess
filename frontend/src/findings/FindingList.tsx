@@ -12,6 +12,16 @@ interface Props {
   onRetry: () => void;
 }
 
+/** "Hanging piece: knight on d4"; "Allowed knight fork: king and queen from e2" (the facts depend on the motif). */
+function rowText(f: FindingSummary): string {
+  if (f.motif === "HANGING_PIECE") {
+    return `${MOTIF_LABEL[f.motif]}: ${f.facts.piece ?? "piece"}${f.facts.square ? ` on ${f.facts.square}` : ""}`;
+  }
+  const targets = (f.facts.targets ?? []).map((t) => t.piece ?? "piece");
+  const what = targets.length > 0 ? targets.join(" and ") : "two pieces";
+  return `${MOTIF_LABEL[f.motif]}: ${what}${f.facts.forkSquare ? ` from ${f.facts.forkSquare}` : ""}`;
+}
+
 /** The player's findings, newest game first, paged. Every row is a button, so the list works by keyboard. */
 export function FindingList({ state, selectedId, onSelect, onPage, onRetry }: Props) {
   if (state.status === "loading") return <LoadingCard what="your findings" />;
@@ -45,10 +55,7 @@ export function FindingList({ state, selectedId, onSelect, onPage, onRetry }: Pr
                 onSelect(f.id);
               }}
             >
-              <span className="finding-row__main">
-                {MOTIF_LABEL[f.motif]}: {f.facts.piece ?? "piece"}
-                {f.facts.square ? ` on ${f.facts.square}` : ""}
-              </span>
+              <span className="finding-row__main">{rowText(f)}</span>
               <span className="finding-row__meta">
                 {numbered(f.moveNumber, f.side, f.played.san ?? f.played.uci)} ·{" "}
                 {f.side === "WHITE" ? "White" : "Black"} vs {f.game.opponentName ?? "unknown"} ·{" "}

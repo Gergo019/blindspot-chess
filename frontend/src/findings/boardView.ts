@@ -1,6 +1,6 @@
-import type { FindingDetail, GameMove, Side } from "../api/types";
+import type { FindingDetail, GameMove, KnightForkFacts, Side } from "../api/types";
 import { numbered, type Ply, sanOf, START_FEN } from "../chess/notation";
-import { renderFacts, type MarkKind, type SquareMark } from "./factRenderers";
+import { describeFork, renderFacts, type MarkKind, type SquareMark } from "./factRenderers";
 
 /**
  * What the board shows for a finding (#24, ADR 0007). Three ways to look at it:
@@ -127,12 +127,34 @@ export function buildView(
         move && ply ? `Position after ${numbered(move.moveNumber, move.side, ply.san)}` : "Starting position",
     };
   }
-  const factMarks = renderFacts(detail.facts, { line }).flatMap((fact) => fact.marks);
-  return lineView(
+  const factMarks = renderFacts(detail, { line }).flatMap((fact) => fact.marks);
+  const view = lineView(
     { fen: detail.fenBefore, orientation, firstPly: detail.ply, marks: factMarks },
     line,
     cursor.step,
   );
+  return detail.motif === "ALLOWED_KNIGHT_FORK" && cursor.step === FORK_STEP && line.length > 1
+    ? withForkTargets(view, detail.facts)
+    : view;
+}
+
+/** The step that shows the position after the forking move: step 1 is after your move, step 2 after the reply. */
+export const FORK_STEP = 2;
+
+/**
+ * At the forking move, the board also rings every target of the fork (ADR 0006), and the caption says in
+ * words what the rings show, so the marks never rely on colour alone (ADR 0007).
+ */
+function withForkTargets(view: BoardView, facts: KnightForkFacts): BoardView {
+  const targets = (facts.targets ?? []).flatMap((t) =>
+    t.square ? [{ square: t.square, kind: "evidence" as const }] : [],
+  );
+  const fork = describeFork(facts);
+  return {
+    ...view,
+    marks: dedupe([...view.marks, ...targets]),
+    caption: fork ? `${view.caption}. ${fork}` : view.caption,
+  };
 }
 
 /** One mark per square; the user's move wins over evidence where both apply. */

@@ -2,7 +2,20 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../App";
 import { playLine } from "../chess/notation";
-import { detail, FEN_BEFORE, mockApi, mockHappyApi, MOVES, page, patterns, summary } from "../test/mockApi";
+import {
+  detail,
+  FEN_BEFORE,
+  FORK_FEN,
+  FORK_MOVES,
+  forkDetail,
+  forkSummary,
+  mockApi,
+  mockHappyApi,
+  MOVES,
+  page,
+  patterns,
+  summary,
+} from "../test/mockApi";
 
 const LINE = playLine(FEN_BEFORE, ["f3e5", "d8g5", "e5f7", "g5g2"]);
 
@@ -232,5 +245,103 @@ describe("Errors", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("This finding does not exist, or it is not one of yours.");
     expect(within(alert).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("A knight-fork finding (ADR 0006, F2)", () => {
+  const EVIDENCE = ["d4e2", "g1h1", "e2c3", "b2c3", "d8f6"];
+  const FORK_LINE = playLine(FORK_FEN, ["b3c3", ...EVIDENCE]);
+
+  async function openFork() {
+    mockApi({
+      "/api/patterns": patterns(2),
+      "/api/findings": page([forkSummary(5)]),
+      "/api/findings/5": forkDetail(5),
+      "/api/games/8/moves": FORK_MOVES,
+    });
+    window.history.replaceState(null, "", "/findings/5");
+    render(<App />);
+    await screen.findByRole("heading", { name: /Allowed knight fork · 1\. Qc3/ });
+  }
+
+  /** Every ringed square on the board with its kind, read from the ring's colour variable (an inner layer). */
+  function rings(): Record<string, string> {
+    const ringed: Record<string, string> = {};
+    for (const square of board().querySelectorAll<HTMLElement>("[data-square]")) {
+      const style = square.innerHTML;
+      const kind = style.includes("--mistake") ? "mistake" : style.includes("--evidence") ? "evidence" : null;
+      if (kind && square.dataset["square"]) ringed[square.dataset["square"]] = kind;
+    }
+    return ringed;
+  }
+
+  it("lists the fork by its targets and square, and states its facts in words", async () => {
+    await openFork();
+    expect(
+      screen.getByRole("button", { name: /Allowed knight fork: king and queen from e2/ }),
+    ).toHaveAttribute("aria-current", "true");
+    const fact = (label: string) => screen.getByText(label).nextSibling;
+    expect(fact("What your move did")).toHaveTextContent("The queen you moved is one of the targets");
+    expect(fact("Fork")).toHaveTextContent(
+      "The knight on e2 attacks the king on g1 and the queen on c3 (defended)",
+    );
+    expect(fact("Check")).toHaveTextContent("The knight gives check");
+    expect(fact("Fork type")).toHaveTextContent("The king and the queen");
+    expect(fact("The knight takes")).toHaveTextContent("the queen on c3");
+    expect(fact("Material lost compared with the best move")).toHaveTextContent("7 points");
+    // No hanging-piece fact is shown for a fork.
+    expect(screen.queryByText("Piece lost")).not.toBeInTheDocument();
+    expect(screen.getByText(/detector knight-fork-0\.1/)).toBeInTheDocument();
+  });
+
+  it("starts with the evidence line at the forking move", async () => {
+    await openFork();
+    const chips = within(screen.getByRole("list", { name: "Your move and what follows" })).getAllByRole(
+      "button",
+    );
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "1. Qc3",
+      "1… Ne2+",
+      "2. Kh1",
+      "2… Nxc3",
+      "3. bxc3",
+      "3… Qf6",
+    ]);
+  });
+
+  it("marks the fork on the board at every step, stepped with the arrow keys", async () => {
+    await openFork();
+    // Before your move: your move, the knight's squares and the targets.
+    expect(board()).toHaveAttribute("data-fen", FORK_FEN);
+    expect(rings()).toEqual({ b3: "mistake", c3: "mistake", d4: "evidence", e2: "evidence", g1: "evidence" });
+    expect(screen.getByText("Position before your move 1. Qc3")).toBeInTheDocument();
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(board()).toHaveAttribute("data-fen", FORK_LINE[0]?.fenAfter);
+    expect(rings()).toEqual({ c3: "mistake" });
+
+    // The forking move: the knight's square and both targets, also in words.
+    await userEvent.keyboard("{ArrowRight}");
+    expect(board()).toHaveAttribute("data-fen", FORK_LINE[1]?.fenAfter);
+    expect(board().querySelector('[data-arrow="d4e2"]')).toHaveAttribute("data-kind", "evidence");
+    expect(rings()).toEqual({ e2: "evidence", g1: "evidence", c3: "evidence" });
+    const atTheFork =
+      "Evidence move 1 of 5: 1… Ne2+. The knight on e2 attacks the king on g1 and the queen on c3 (defended)";
+    expect(screen.getByText(atTheFork)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: `Chess board seen from White: ${atTheFork}` })).toBe(board());
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(rings()).toEqual({ h1: "evidence" });
+
+    // The knight takes the queen: evidence move 3, as capturePly says.
+    await userEvent.keyboard("{ArrowRight}");
+    expect(board()).toHaveAttribute("data-fen", FORK_LINE[3]?.fenAfter);
+    expect(rings()).toEqual({ c3: "evidence" });
+    expect(screen.getByText("Evidence move 3 of 5: 2… Nxc3")).toBeInTheDocument();
+
+    await userEvent.keyboard("{End}");
+    expect(board()).toHaveAttribute("data-fen", FORK_LINE[5]?.fenAfter);
+    await userEvent.keyboard("{Home}");
+    expect(board()).toHaveAttribute("data-fen", FORK_FEN);
   });
 });

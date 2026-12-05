@@ -14,8 +14,12 @@ export interface Move {
   san: string | null;
 }
 
-/** The checked facts of a finding (HANGING_PIECE); a detector leaves out what it does not report. */
-export interface Facts {
+/**
+ * The checked facts of a HANGING_PIECE finding (ADR 0004); a fact the stored finding does not have is null.
+ * `consequenceOfPly` is present only when the loss follows from a knight fork the user allowed at that ply
+ * (ADR 0006, "Double counting"); the API leaves the key out otherwise.
+ */
+export interface HangingPieceFacts {
   piece: string | null;
   square: string | null;
   capturedBy: string | null;
@@ -23,7 +27,40 @@ export interface Facts {
   movedPiece: string | null;
   movedFrom: string | null;
   movedTo: string | null;
+  consequenceOfPly?: number;
 }
+
+/** A piece the knight attacks from the fork square; `defended`: one of the user's pieces guards its square. */
+export interface ForkTarget {
+  piece: string | null;
+  square: string | null;
+  defended: boolean | null;
+}
+
+export type ForkType = "ROYAL" | "KING_AND_PIECE" | "TWO_PIECES";
+export type ForkCause = "WALKED_INTO" | "REMOVED_GUARD" | "IGNORED_THREAT" | "OTHER";
+
+/** The checked facts of an ALLOWED_KNIGHT_FORK finding (ADR 0006, "Facts"); missing facts are null. */
+export interface KnightForkFacts {
+  forkSquare: string | null;
+  knightFrom: string | null;
+  givesCheck: boolean | null;
+  targets: ForkTarget[] | null;
+  captured: { piece: string | null; square: string | null } | null;
+  /** The 1-based position of the knight's capture in the evidence line (3 or 5). */
+  capturePly: number | null;
+  materialLost: number | null;
+  forkType: ForkType | null;
+  movedPiece: string | null;
+  movedFrom: string | null;
+  movedTo: string | null;
+  cause: ForkCause | null;
+}
+
+/** A finding's motif with its facts: the API reads the facts by the motif next to them (ADR 0006). */
+export type MotifFacts =
+  | { motif: "HANGING_PIECE"; facts: HangingPieceFacts }
+  | { motif: "ALLOWED_KNIGHT_FORK"; facts: KnightForkFacts };
 
 export interface GameSummary {
   id: number;
@@ -40,17 +77,18 @@ export interface GameSummary {
   openingName: string | null;
 }
 
-export interface FindingSummary {
+interface FindingSummaryFields {
   id: number;
-  motif: Motif;
   ply: number;
   moveNumber: number;
   side: Side;
   played: Move;
-  facts: Facts;
   detectorVersion: string;
   game: GameSummary;
 }
+
+/** One row of the findings list; `facts` depends on `motif`. */
+export type FindingSummary = FindingSummaryFields & MotifFacts;
 
 export interface Engine {
   version: string;
@@ -59,9 +97,8 @@ export interface Engine {
   hashMb: number | null;
 }
 
-export interface FindingDetail {
+interface FindingDetailFields {
   id: number;
-  motif: Motif;
   ply: number;
   moveNumber: number;
   side: Side;
@@ -69,7 +106,6 @@ export interface FindingDetail {
   played: Move;
   best: Move;
   evidenceLineUci: string[];
-  facts: Facts;
   classification: Classification;
   detectorVersion: string;
   engine: Engine;
@@ -77,6 +113,9 @@ export interface FindingDetail {
   /** Only a TEMPLATE explanation that passed verification; already filtered by the API. */
   explanation: { content: string } | null;
 }
+
+/** One finding with what the board needs; `facts` depends on `motif`. */
+export type FindingDetail = FindingDetailFields & MotifFacts;
 
 export interface Page<T> {
   items: T[];
