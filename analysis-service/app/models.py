@@ -5,7 +5,7 @@ from White's point of view and exactly one of cp / mate is set per score.
 """
 
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
@@ -71,8 +71,8 @@ class MoveEvaluation(_CamelModel):
     classification: Classification
 
 
-class FindingFacts(_CamelModel):
-    """Checked facts behind a finding: the start of the typed claims (ADR 0003)."""
+class HangingPieceFacts(_CamelModel):
+    """Checked facts behind a HANGING_PIECE finding: the start of the typed claims (ADR 0003, ADR 0004)."""
 
     piece: str  # the user's piece that is won, e.g. "knight"
     square: str  # where it is captured, e.g. "d4"
@@ -81,16 +81,64 @@ class FindingFacts(_CamelModel):
     moved_piece: str  # the piece the user moved; differs from piece in a discovered loss
     moved_from: str
     moved_to: str
+    # Set only when the loss follows from a knight fork the user allowed at that ply (ADR 0006, "Double
+    # counting"); left out of the JSON otherwise (the response excludes None).
+    consequence_of_ply: int | None = Field(default=None, ge=1)
 
 
-class Finding(_CamelModel):
-    """A detected motif behind one of the user's moves, with board evidence."""
 
+class ForkTarget(_CamelModel):
+    """A piece the knight attacks from the fork square (ADR 0006, rule 3)."""
+
+    piece: Literal["king", "queen", "rook", "bishop", "knight"]
+    square: str
+    defended: bool  # the user has a legal recapture on the square if the knight takes it there
+
+
+class ForkCapture(_CamelModel):
+    piece: Literal["queen", "rook", "bishop", "knight"]
+    square: str
+
+
+class KnightForkFacts(_CamelModel):
+    """Checked facts behind an ALLOWED_KNIGHT_FORK finding (ADR 0006, "Facts")."""
+
+    fork_square: str  # where the knight lands with the forking move
+    knight_from: str  # where it starts
+    gives_check: bool  # the knight itself checks the user's king
+    targets: list[ForkTarget] = Field(min_length=2)
+    captured: ForkCapture  # the target the knight takes
+    capture_ply: Literal[3, 5]  # the PV ply of that capture, its 1-based position in the evidence line
+    material_lost: int = Field(ge=2)  # against the engine's best line, over the window
+    fork_type: Literal["ROYAL", "KING_AND_PIECE", "TWO_PIECES"]
+    moved_piece: str  # the user's move M
+    moved_from: str
+    moved_to: str
+    cause: Literal["WALKED_INTO", "REMOVED_GUARD", "IGNORED_THREAT", "OTHER"]
+
+
+class _FindingBase(_CamelModel):
     ply: int = Field(ge=1)  # the user's move the finding is about
-    motif: Literal["HANGING_PIECE"]
     evidence_line_uci: str  # the follow-up after that move, space-separated UCI
     detector_version: str
-    facts: FindingFacts
+
+
+class HangingPieceFinding(_FindingBase):
+    """A hanging piece behind one of the user's moves, with board evidence (ADR 0004)."""
+
+    motif: Literal["HANGING_PIECE"]
+    facts: HangingPieceFacts
+
+
+class KnightForkFinding(_FindingBase):
+    """An allowed knight fork behind one of the user's moves, with board evidence (ADR 0006)."""
+
+    motif: Literal["ALLOWED_KNIGHT_FORK"]
+    facts: KnightForkFacts
+
+
+# A detected motif behind one of the user's moves; the facts depend on the motif.
+Finding = Annotated[HangingPieceFinding | KnightForkFinding, Field(discriminator="motif")]
 
 
 class AnalyzeResponse(_CamelModel):

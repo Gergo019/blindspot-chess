@@ -21,8 +21,20 @@ import chess.engine
 
 from app.classify import classify
 from app.config import Settings
-from app.detectors import hanging_piece
-from app.models import EngineInfo, Finding, FindingFacts, MoveEvaluation, Score
+from app.detectors import hanging_piece, knight_fork
+from app.detectors.consequences import mark_consequences
+from app.models import (
+    EngineInfo,
+    Finding,
+    ForkCapture,
+    ForkTarget,
+    HangingPieceFacts,
+    HangingPieceFinding,
+    KnightForkFacts,
+    KnightForkFinding,
+    MoveEvaluation,
+    Score,
+)
 from app.pgn import InvalidGameError, ParsedGame
 
 # Plies of the principal variation kept per position. The hanging-piece
@@ -156,21 +168,27 @@ def analyze_game(game: ParsedGame, user_is_white: bool, engine: Engine) -> GameA
         )
         evaluations.append(evaluation)
         if by_user:
-            hanging = hanging_piece.detect(
-                position_before, move, evaluation.classification, current.pv, current.score, before.pv
-            )
+            args = (position_before, move, evaluation.classification, current.pv, current.score, before.pv)
+            hanging = hanging_piece.detect(*args)
+            fork = knight_fork.detect(*args)
+            if hanging is not None and fork is not None:
+                # The two rule 2s are exact complements (window.captures_a_piece), so this cannot happen;
+                # if it ever does, it is a bug to fix, not a finding to drop silently.
+                raise AssertionError(f"ply {ply}: both a hanging piece and a knight fork")
             if hanging is not None:
-                findings.append(_finding(ply, hanging))
-    return GameAnalysis(moves=evaluations, findings=findings)
+                findings.append(_hanging_finding(ply, hanging))
+            if fork is not None:
+                findings.append(_fork_finding(ply, fork))
+    return GameAnalysis(moves=evaluations, findings=mark_consequences(findings, game.moves))
 
 
-def _finding(ply: int, hanging: hanging_piece.HangingPieceFinding) -> Finding:
-    return Finding(
+def _hanging_finding(ply: int, hanging: hanging_piece.HangingPieceFinding) -> HangingPieceFinding:
+    return HangingPieceFinding(
         ply=ply,
         motif=hanging.motif,
         evidence_line_uci=hanging.evidence_line_uci,
         detector_version=hanging.detector_version,
-        facts=FindingFacts(
+        facts=HangingPieceFacts(
             piece=hanging.piece,
             square=hanging.square,
             captured_by=hanging.captured_by,
@@ -178,5 +196,28 @@ def _finding(ply: int, hanging: hanging_piece.HangingPieceFinding) -> Finding:
             moved_piece=hanging.moved_piece,
             moved_from=hanging.moved_from,
             moved_to=hanging.moved_to,
+        ),
+    )
+
+
+def _fork_finding(ply: int, fork: knight_fork.KnightForkFinding) -> KnightForkFinding:
+    return KnightForkFinding(
+        ply=ply,
+        motif=fork.motif,
+        evidence_line_uci=fork.evidence_line_uci,
+        detector_version=fork.detector_version,
+        facts=KnightForkFacts(
+            fork_square=fork.fork_square,
+            knight_from=fork.knight_from,
+            gives_check=fork.gives_check,
+            targets=[ForkTarget(piece=t.piece, square=t.square, defended=t.defended) for t in fork.targets],
+            captured=ForkCapture(piece=fork.captured_piece, square=fork.captured_square),
+            capture_ply=fork.capture_ply,
+            material_lost=fork.material_lost,
+            fork_type=fork.fork_type,
+            moved_piece=fork.moved_piece,
+            moved_from=fork.moved_from,
+            moved_to=fork.moved_to,
+            cause=fork.cause,
         ),
     )
