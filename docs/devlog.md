@@ -30,6 +30,7 @@ Entry format: Goal, Changes, Decisions (with the reason and the alternative reje
 - **Pinned Node image:** lint, Prettier, typecheck, 212 tests and the build pass.
 - **Hanging-piece tests:** they pass with their assertions unchanged. Only the renderer test's calls follow the new per-motif API.
 - **Visual check:** a fork finding on the dev server with mocked routes, in both themes, at three steps.
+- **Merge order (#121):** main gained two frontend dependency updates (#118, #119) while this was open. Main was merged into the branch, and the checks ran again on the result, locally and in CI.
 
 **Open points / risks:**
 - The OpenAPI enums for `forkType` and `cause` could be added to the backend's read records later, if a client generator ever needs them.
