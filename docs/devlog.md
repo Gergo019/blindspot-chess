@@ -15,12 +15,20 @@ Entry format: Goal, Changes, Decisions (with the reason and the alternative reje
   - where each double-counting rule lives;
   - "What changes where" (design only);
   - a "Verification" section;
-  - the open questions.
+  - Gergo's decisions on the draft's open questions;
+  - proposed changes to #26's acceptance criteria.
 
 **Decisions:**
-- **Rule 5 uses the `hanging-0.4` window,** with a floor at the knight's capture. Without the floor, F1's window stops at Rac8 and measures 0. Rejected: the spec's capture-only extension, which `hanging-0.3` replaced.
-- **`consequenceOfPly` and the repeated-fork rule go in `analyze_game`,** the only place that sees a game's findings in order. The consequence exclusion from pattern counts goes in the backend's count query.
-- **`consequenceOfPly` needs the fork to have been played** in the game, and the hanging piece to be one of its targets.
+- **Rule 5 uses the `hanging-0.4` window,** with one deliberate deviation: the window always reaches the knight's capture. Without that, F1's window stops at Rac8 and measures 0. Rejected: the spec's capture-only extension, which `hanging-0.3` replaced.
+- **`consequenceOfPly` goes in `analyze_game`,** the only place that sees a game's findings in order. It applies only if the fork was played in the game and the hanging piece is one of its targets.
+- **Consequences stay out of the counts:** the exclusion from pattern counts goes in the backend's count query.
+- **The repeated-fork rule is dropped from `knight-fork-0.1`** (Gergo). Two identical forks on consecutive user moves are two findings. The rule never changes the per-game pattern counts, and rule 1 makes the case rare; it can come back if real data shows it matters.
+- **The open questions, decided by Gergo:**
+  - `cause` is one value, `WALKED_INTO` first;
+  - `consequenceOfPly` keeps a hanging finding at `hanging-0.4`;
+  - consequence findings stay out of hanging-piece lessons;
+  - fork drills are prepared as findings arrive (no backfill later). A drill whose motif has no unit is never offered, in a lesson or in the future SM-2 review queue screen, which is now a requirement for that screen.
+- **Status accepted,** since no question is left open.
 
 **Verification:**
 - **Legality:** every FEN is legal and every line legal (python-chess).
@@ -30,13 +38,14 @@ Entry format: Goal, Changes, Decisions (with the reason and the alternative reje
 - **Hand-set rows:** legal, and their stated reasons hold.
 
 **Open points / risks:**
-- **Gergo updates #26** with the corrections: the window, the loss measure, the mate rule number, the losses and the acceptance criteria.
-- **Open questions in the ADR:**
-  - the order of `cause`;
-  - the version of a hanging finding with `consequenceOfPly`;
-  - consequence findings in lessons;
-  - fork drills before a fork unit exists.
+- **Gergo updates #26** with the corrections:
+  - the window, the loss measure and the mate rule number;
+  - the losses;
+  - the repeated-fork rule, now dropped;
+  - the acceptance criteria (proposal at the end of the ADR).
+- **The future SM-2 review queue screen** must filter drills by motifs that have a unit.
 - **The scratch verification script was not committed.**
+- **CI:** this PR's Frontend job failed at first because main was red after #112 and #117. PR #121 fixed main; this branch was then updated against main.
 
 **Links:** #26, #31, #35, #41, ADR 0004, PR #120.
 
