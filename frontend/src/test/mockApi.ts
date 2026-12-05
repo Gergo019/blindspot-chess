@@ -3,6 +3,8 @@ import type {
   FindingDetail,
   FindingSummary,
   GameMoves,
+  HangingPieceFacts,
+  KnightForkFacts,
   Journey,
   Lesson,
   LessonAnswer,
@@ -36,7 +38,7 @@ export const GAME = {
   openingName: "Italian Game",
 };
 
-export const FACTS = {
+export const FACTS: HangingPieceFacts = {
   piece: "pawn",
   square: "g2",
   capturedBy: "queen",
@@ -46,7 +48,10 @@ export const FACTS = {
   movedTo: "e5",
 };
 
-export function summary(id: number, overrides: Partial<FindingSummary> = {}): FindingSummary {
+type HangingSummary = Extract<FindingSummary, { motif: "HANGING_PIECE" }>;
+type HangingDetail = Extract<FindingDetail, { motif: "HANGING_PIECE" }>;
+
+export function summary(id: number, overrides: Partial<HangingSummary> = {}): FindingSummary {
   return {
     id,
     motif: "HANGING_PIECE",
@@ -61,7 +66,7 @@ export function summary(id: number, overrides: Partial<FindingSummary> = {}): Fi
   };
 }
 
-export function detail(id: number, overrides: Partial<FindingDetail> = {}): FindingDetail {
+export function detail(id: number, overrides: Partial<HangingDetail> = {}): FindingDetail {
   return {
     id,
     motif: "HANGING_PIECE",
@@ -79,6 +84,75 @@ export function detail(id: number, overrides: Partial<FindingDetail> = {}): Find
     game: GAME,
     explanation: null,
     ...overrides,
+  };
+}
+
+/**
+ * A knight-fork finding: F2 of ADR 0006 ("Verification"), as the engine confirmed it. White to move plays
+ * 1. Qc3?? and 1… Ne2+ forks the king on g1 and the queen on c3; after 2. Kh1 Nxc3 3. bxc3 Qf6 White has
+ * lost the queen for the knight, 7 points behind the best line 1. Qxb7. Facts as ADR 0006's table defines.
+ */
+export const FORK_FEN = "r2q1rk1/pp3ppp/8/8/3n4/1Q4P1/PP3PBP/R4RK1 w - - 0 1";
+
+/** The fork's game. F2 is a set-up position, not a game from the start, so its move list is empty. */
+export const FORK_GAME = {
+  ...GAME,
+  id: 8,
+  lichessId: "fork0001",
+  lichessUrl: "https://lichess.org/fork0001",
+};
+
+export const FORK_MOVES: GameMoves = { gameId: 8, analysisStatus: "DONE", userColor: "WHITE", moves: [] };
+
+export const FORK_FACTS: KnightForkFacts = {
+  forkSquare: "e2",
+  knightFrom: "d4",
+  givesCheck: true,
+  targets: [
+    { piece: "king", square: "g1", defended: false },
+    { piece: "queen", square: "c3", defended: true },
+  ],
+  captured: { piece: "queen", square: "c3" },
+  capturePly: 3,
+  materialLost: 7,
+  forkType: "ROYAL",
+  movedPiece: "queen",
+  movedFrom: "b3",
+  movedTo: "c3",
+  cause: "WALKED_INTO",
+};
+
+export function forkSummary(id: number): FindingSummary {
+  return {
+    id,
+    motif: "ALLOWED_KNIGHT_FORK",
+    ply: 1,
+    moveNumber: 1,
+    side: "WHITE",
+    played: { uci: "b3c3", san: "Qc3" },
+    facts: FORK_FACTS,
+    detectorVersion: "knight-fork-0.1",
+    game: FORK_GAME,
+  };
+}
+
+export function forkDetail(id: number): FindingDetail {
+  return {
+    id,
+    motif: "ALLOWED_KNIGHT_FORK",
+    ply: 1,
+    moveNumber: 1,
+    side: "WHITE",
+    fenBefore: FORK_FEN,
+    played: { uci: "b3c3", san: "Qc3" },
+    best: { uci: "b3b7", san: null },
+    evidenceLineUci: ["d4e2", "g1h1", "e2c3", "b2c3", "d8f6"],
+    facts: FORK_FACTS,
+    classification: "BLUNDER",
+    detectorVersion: "knight-fork-0.1",
+    engine: { version: "Stockfish 19", depth: 16, threads: 1, hashMb: 64 },
+    game: FORK_GAME,
+    explanation: null,
   };
 }
 

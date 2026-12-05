@@ -20,7 +20,7 @@ interface Props {
  * "Find a better move" is not here: judging an alternative needs the engine, so it belongs to drills.
  */
 export function FindingPanel({ detail, line, cursor, onCursor }: Props) {
-  const facts = renderFacts(detail.facts, { line });
+  const facts = renderFacts(detail, { line });
   const step = cursor.mode === "line" ? cursor.step : -1;
   const truncated = line.length < detail.evidenceLineUci.length + 1;
 
