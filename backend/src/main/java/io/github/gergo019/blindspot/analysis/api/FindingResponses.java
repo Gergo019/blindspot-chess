@@ -4,8 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.github.gergo019.blindspot.analysis.Motif;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.github.gergo019.blindspot.game.GameEnums.GameResult;
 import io.github.gergo019.blindspot.game.GameEnums.PieceColor;
 
@@ -42,13 +44,44 @@ public final class FindingResponses {
     }
 
     /**
-     * The checked facts of a finding as the detector reported them (HANGING_PIECE: the lost piece and
-     * its square, the capturing piece, the material lost, and the moved piece with its squares). Fields
-     * a detector does not report are null.
+     * The checked facts of a finding as the detector reported them, one record per motif, chosen by the
+     * finding's {@code motif} next to them (ADR 0006). The JSON carries no type field of its own. Facts a
+     * stored finding does not have are null, as before, so older rows still read.
+     */
+    @Schema(oneOf = { HangingPieceFacts.class, KnightForkFacts.class })
+    public sealed interface Facts permits HangingPieceFacts, KnightForkFacts {
+    }
+
+    /**
+     * HANGING_PIECE: the lost piece and its square, the capturing piece, the material lost, and the moved
+     * piece with its squares. {@code consequenceOfPly} (the ply of the knight fork this loss follows from,
+     * ADR 0006) is left out of the JSON when it is not set, so a hanging-piece finding reads as before.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Facts(String piece, String square, String capturedBy, Integer materialLost, String movedPiece,
-            String movedFrom, String movedTo) {
+    public record HangingPieceFacts(String piece, String square, String capturedBy, Integer materialLost,
+            String movedPiece, String movedFrom, String movedTo,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer consequenceOfPly) implements Facts {
+    }
+
+    /**
+     * ALLOWED_KNIGHT_FORK (ADR 0006, "Facts"): where the knight forks from and lands, whether it checks, its
+     * targets, the target it takes and at which ply of the evidence line, the material lost against the best
+     * line, the fork type, the user's move, and why that move allowed the fork.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record KnightForkFacts(String forkSquare, String knightFrom, Boolean givesCheck, List<Target> targets,
+            Captured captured, Integer capturePly, Integer materialLost, String forkType, String movedPiece,
+            String movedFrom, String movedTo, String cause) implements Facts {
+    }
+
+    /** A piece the knight attacks from the fork square; {@code defended}: a user piece guards its square. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Target(String piece, String square, Boolean defended) {
+    }
+
+    /** The target the knight takes. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Captured(String piece, String square) {
     }
 
     /** The game a finding comes from, from the player's side. */

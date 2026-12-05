@@ -76,13 +76,35 @@ public interface MistakeFindingRepository extends JpaRepository<MistakeFinding, 
 
     /**
      * For each motif, in how many of the given games it occurred: a motif counts at most once per game
-     * (README, "Report"), however many findings the game has.
+     * (README, "Report"), however many findings the game has. A finding whose facts carry
+     * {@code consequenceOfPly} is not counted: it follows from a knight fork the user allowed one move
+     * earlier, which is the blind spot (ADR 0006, "Double counting"). So a game counts for HANGING_PIECE only
+     * if it has a hanging piece of its own.
      */
-    @Query("""
-            select new io.github.gergo019.blindspot.analysis.MotifGameCount(f.motif, count(distinct m.game.id))
-            from MistakeFinding f join f.moveEvaluation m
-            where m.game.id in :gameIds
-            group by f.motif
-            """)
-    List<MotifGameCount> countGamesByMotif(@Param("gameIds") List<Long> gameIds);
+    default List<MotifGameCount> countGamesByMotif(List<Long> gameIds) {
+        return countGamesByMotifRows(gameIds).stream()
+                .map(row -> new MotifGameCount(Motif.valueOf(row.getMotif()), row.getGames()))
+                .toList();
+    }
+
+    /**
+     * {@link #countGamesByMotif} in SQL: native, because the facts are JSONB. {@code ->>} is null both when the
+     * key is missing and when it is JSON null.
+     */
+    @Query(value = """
+            SELECT f.motif AS motif, COUNT(DISTINCT e.game_id) AS games
+            FROM mistake_findings f
+            JOIN move_evaluations e ON e.id = f.move_evaluation_id
+            WHERE e.game_id IN (:gameIds)
+              AND f.facts ->> 'consequenceOfPly' IS NULL
+            GROUP BY f.motif
+            """, nativeQuery = true)
+    List<MotifGameRow> countGamesByMotifRows(@Param("gameIds") List<Long> gameIds);
+
+    /** A row of {@link #countGamesByMotifRows}. */
+    interface MotifGameRow {
+        String getMotif();
+
+        long getGames();
+    }
 }

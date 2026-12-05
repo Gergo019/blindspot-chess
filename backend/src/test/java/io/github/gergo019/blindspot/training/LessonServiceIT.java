@@ -166,6 +166,23 @@ class LessonServiceIT {
     }
 
     @Test
+    void aHangingPieceThatFollowsFromAKnightForkIsNoLessonPosition() {
+        List<Long> ids = positions(9, 5, 3, 3, 1);
+        // ADR 0006, decision (c): the second one follows from a knight fork the user allowed at ply 1.
+        jdbc.update("UPDATE mistake_findings f SET facts = f.facts || '{\"consequenceOfPly\":1}'::jsonb "
+                + "FROM drills d WHERE d.finding_id = f.id AND d.id = ?", ids.get(1));
+
+        assertThat(summary(LESSON_1)).extracting(LessonSummary::state, LessonSummary::positionsNeeded)
+                .containsExactly(State.NEEDS_POSITIONS, 1);
+
+        Long another = positions(1).get(0);
+        List<LessonService.Item> items = service.start(LESSON_1).items();
+
+        assertThat(items).extracting(LessonService.Item::drillId)
+                .containsExactly(ids.get(0), ids.get(2), ids.get(3), ids.get(4), another);
+    }
+
+    @Test
     void startingIsIdempotent() {
         positions(5);
         List<LessonService.Item> first = service.start(LESSON_1).items();

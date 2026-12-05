@@ -19,6 +19,8 @@ import io.github.gergo019.blindspot.analysis.api.FindingResponses.Facts;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.FindingDetail;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.FindingSummary;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.GameSummary;
+import io.github.gergo019.blindspot.analysis.api.FindingResponses.HangingPieceFacts;
+import io.github.gergo019.blindspot.analysis.api.FindingResponses.KnightForkFacts;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.Move;
 import io.github.gergo019.blindspot.common.api.NotFoundException;
 import io.github.gergo019.blindspot.common.api.PageResponse;
@@ -98,8 +100,13 @@ public class FindingReadService {
                 finding.getDetectorVersion(), game(move.getGame()));
     }
 
+    /** The stored facts as the record of the finding's motif (ADR 0006). */
     private Facts facts(MistakeFinding finding) {
-        return json.readValue(finding.getFacts(), Facts.class);
+        Class<? extends Facts> type = switch (finding.getMotif()) {
+            case HANGING_PIECE -> HangingPieceFacts.class;
+            case ALLOWED_KNIGHT_FORK -> KnightForkFacts.class;
+        };
+        return json.readValue(finding.getFacts(), type);
     }
 
     static GameSummary game(Game game) {

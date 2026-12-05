@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
-import io.github.gergo019.blindspot.analysis.api.FindingResponses.Facts;
+import io.github.gergo019.blindspot.analysis.api.FindingResponses.HangingPieceFacts;
 
 /**
  * How lessons fill up from a player's drills (ADR 0008, "Lessons fill up from findings"). Pure: it works on
@@ -30,12 +30,21 @@ public final class LessonFilling {
     public record Position(long drillId, int materialLost, boolean discovered) {
 
         /** {@code materialLost} missing counts as 0; a loss is discovered when the moved piece is not the lost one. */
-        public static Position of(long drillId, Facts facts) {
+        public static Position of(long drillId, HangingPieceFacts facts) {
             int lost = facts.materialLost() == null ? 0 : facts.materialLost();
             boolean discovered = facts.movedPiece() != null && facts.piece() != null
                     && !facts.movedPiece().equals(facts.piece());
             return new Position(drillId, lost, discovered);
         }
+    }
+
+    /**
+     * Whether a finding may become a lesson position. A hanging piece that follows from a knight fork the user
+     * allowed one move earlier ({@code consequenceOfPly}) may not: its lesson is the knight fork's (ADR 0006,
+     * decision (c)), as it is also left out of the pattern counts.
+     */
+    public static boolean isLessonPosition(HangingPieceFacts facts) {
+        return facts.consequenceOfPly() == null;
     }
 
     static final Comparator<Position> ORDER = Comparator.comparing(Position::discovered)

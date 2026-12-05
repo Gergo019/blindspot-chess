@@ -24,6 +24,7 @@ import io.github.gergo019.blindspot.analysis.FindingReadService;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.Facts;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.FindingDetail;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.GameSummary;
+import io.github.gergo019.blindspot.analysis.api.FindingResponses.HangingPieceFacts;
 import io.github.gergo019.blindspot.analysis.api.FindingResponses.Move;
 import io.github.gergo019.blindspot.common.api.NotFoundException;
 import io.github.gergo019.blindspot.game.GameEnums.PieceColor;
@@ -43,7 +44,8 @@ public class LessonService {
 
     /** Slice 1 has one unit (ADR 0008). */
     private static final Curriculum.Unit UNIT = Curriculum.Unit.HANGING_PIECE;
-    private static final Facts NO_FACTS = new Facts(null, null, null, null, null, null, null);
+    private static final HangingPieceFacts NO_FACTS = new HangingPieceFacts(null, null, null, null, null, null, null,
+            null);
     private static final String ONE_ATTEMPT_PER_CHECK_ITEM = "drill_attempts_one_per_check_item_uq";
     /** The foreign keys an answer fails on when a re-analysis deleted its item (and drill) meanwhile. */
     private static final List<String> ITEM_DELETED_MEANWHILE = List.of("drill_attempts_lesson_item_fk",
@@ -242,9 +244,12 @@ public class LessonService {
             Set<Long> used = new HashSet<>(assignments.findUsedDrillIds(id));
             Map<Long, Facts> facts = findings.factsByFinding(UNIT.motif());
             for (Drill drill : drills.findByUserIdAndMotifAndKindOrderByIdAsc(id, UNIT.motif(), Drill.Kind.OWN_GAME)) {
-                if (!used.contains(drill.getId())) {
-                    unused.add(LessonFilling.Position.of(drill.getId(),
-                            facts.getOrDefault(drill.getFinding().getId(), NO_FACTS)));
+                // The unit is HANGING_PIECE, so its findings read as hanging-piece facts.
+                HangingPieceFacts position = facts.get(drill.getFinding().getId()) instanceof HangingPieceFacts f
+                        ? f
+                        : NO_FACTS;
+                if (!used.contains(drill.getId()) && LessonFilling.isLessonPosition(position)) {
+                    unused.add(LessonFilling.Position.of(drill.getId(), position));
                 }
             }
         });

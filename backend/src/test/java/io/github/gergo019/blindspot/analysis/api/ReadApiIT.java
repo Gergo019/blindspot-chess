@@ -68,6 +68,16 @@ class ReadApiIT {
 
     private static final String FACTS = """
             {"piece":"N","square":"e5","capturedBy":"q","materialLost":3,"movedPiece":"N","movedFrom":"f3","movedTo":"e5"}""";
+    /** F2 of ADR 0006: Qc3 walks into Ne2+, which forks the king and the queen. */
+    private static final String FORK_FACTS = """
+            {"forkSquare":"e2","knightFrom":"d4","givesCheck":true,
+             "targets":[{"piece":"king","square":"g1","defended":false},{"piece":"queen","square":"c3","defended":true}],
+             "captured":{"piece":"queen","square":"c3"},"capturePly":3,"materialLost":7,"forkType":"ROYAL",
+             "movedPiece":"queen","movedFrom":"b3","movedTo":"c3","cause":"WALKED_INTO"}""";
+    /** A hanging piece that follows from the knight fork the user allowed at ply 7 (ADR 0006, "Double counting"). */
+    private static final String CONSEQUENCE_FACTS = """
+            {"piece":"rook","square":"a1","capturedBy":"knight","materialLost":5,"movedPiece":"king","movedFrom":"e1",
+             "movedTo":"e2","consequenceOfPly":7}""";
     private static final Instant T0 = Instant.parse("2026-10-01T12:00:00Z");
 
     @Container
@@ -130,9 +140,14 @@ class ReadApiIT {
 
     /** A user blunder at {@code ply} with a finding of {@code motif}. */
     private MistakeFinding finding(Game game, int ply, Motif motif) {
+        return finding(game, ply, motif, FACTS);
+    }
+
+    /** As {@link #finding(Game, int, Motif)}, with the given facts JSON. */
+    private MistakeFinding finding(Game game, int ply, Motif motif, String facts) {
         return tx.execute(s -> {
             MoveEvaluation blunder = evaluations.save(TestData.userBlunder(game, ply));
-            return findings.save(new MistakeFinding(blunder, motif, "d8g5 e5f7 g5g2", "hanging-0.4", FACTS));
+            return findings.save(new MistakeFinding(blunder, motif, "d8g5 e5f7 g5g2", "hanging-0.4", facts));
         });
     }
 
@@ -246,6 +261,22 @@ class ReadApiIT {
         }
 
         @Test
+        void aHangingPieceThatFollowsFromAKnightForkIsNotCountedAsItsOwnBlindSpot() throws Exception {
+            // ADR 0006, "Double counting": the consequence is the fork's, not a hanging piece of its own.
+            Game onlyTheConsequence = doneRapid(player, 1);
+            finding(onlyTheConsequence, 7, Motif.ALLOWED_KNIGHT_FORK, FORK_FACTS);
+            finding(onlyTheConsequence, 9, Motif.HANGING_PIECE, CONSEQUENCE_FACTS);
+            Game alsoAnIndependentOne = doneRapid(player, 2);
+            finding(alsoAnIndependentOne, 7, Motif.ALLOWED_KNIGHT_FORK, FORK_FACTS);
+            finding(alsoAnIndependentOne, 9, Motif.HANGING_PIECE, CONSEQUENCE_FACTS);
+            finding(alsoAnIndependentOne, 21, Motif.HANGING_PIECE);
+
+            JsonNode report = get("/api/patterns");
+            assertThat(report.get("sampleSize").asInt()).isEqualTo(2);
+            assertThat(pattern(report, Motif.HANGING_PIECE).get("gamesWithFinding").asInt()).isEqualTo(1);
+        }
+
+        @Test
         void everyMotifWithADetectorIsListedEvenWithoutFindings() throws Exception {
             doneRapid(player, 1);
 
@@ -320,6 +351,55 @@ class ReadApiIT {
             assertThat(item.get("facts").get("piece").asString()).isEqualTo("N");
             assertThat(item.get("facts").get("materialLost").asInt()).isEqualTo(3);
             assertThat(item.get("game").get("lichessUrl").asString()).isEqualTo("https://lichess.org/g1/black");
+        }
+
+        @Test
+        void aHangingPieceFindingHasExactlyItsSevenFacts() throws Exception {
+            // ADR 0006: the per-motif facts change nothing for a hanging piece; no fork keys, no consequenceOfPly.
+            finding(doneRapid(player, 1), 7, Motif.HANGING_PIECE);
+
+            JsonNode facts = get("/api/findings").get("items").get(0).get("facts");
+            assertThat(facts.propertyNames()).containsExactly("piece", "square", "capturedBy", "materialLost",
+                    "movedPiece", "movedFrom", "movedTo");
+        }
+
+        @Test
+        void aKnightForkFindingCarriesItsMotifAndItsTypedFacts() throws Exception {
+            MistakeFinding fork = finding(doneRapid(player, 1), 7, Motif.ALLOWED_KNIGHT_FORK, FORK_FACTS);
+
+            JsonNode item = get("/api/findings").get("items").get(0);
+            assertThat(item.get("id").asLong()).isEqualTo(fork.getId());
+            assertThat(item.get("motif").asString()).isEqualTo("ALLOWED_KNIGHT_FORK");
+            assertForkFacts(item.get("facts"));
+            assertForkFacts(get("/api/findings/" + fork.getId()).get("facts"));
+        }
+
+        @Test
+        void aConsequenceOfAForkKeepsItsPlyInTheHangingPieceFacts() throws Exception {
+            finding(doneRapid(player, 1), 9, Motif.HANGING_PIECE, CONSEQUENCE_FACTS);
+
+            JsonNode facts = get("/api/findings").get("items").get(0).get("facts");
+            assertThat(facts.get("consequenceOfPly").asInt()).isEqualTo(7);
+            assertThat(facts.get("piece").asString()).isEqualTo("rook");
+        }
+
+        private void assertForkFacts(JsonNode facts) {
+            assertThat(facts.propertyNames()).containsExactly("forkSquare", "knightFrom", "givesCheck", "targets",
+                    "captured", "capturePly", "materialLost", "forkType", "movedPiece", "movedFrom", "movedTo",
+                    "cause");
+            assertThat(facts.get("forkSquare").asString()).isEqualTo("e2");
+            assertThat(facts.get("knightFrom").asString()).isEqualTo("d4");
+            assertThat(facts.get("givesCheck").asBoolean()).isTrue();
+            assertThat(facts.get("targets")).hasSize(2);
+            assertThat(facts.get("targets").get(0).get("piece").asString()).isEqualTo("king");
+            assertThat(facts.get("targets").get(1).get("square").asString()).isEqualTo("c3");
+            assertThat(facts.get("targets").get(1).get("defended").asBoolean()).isTrue();
+            assertThat(facts.get("captured").get("piece").asString()).isEqualTo("queen");
+            assertThat(facts.get("capturePly").asInt()).isEqualTo(3);
+            assertThat(facts.get("materialLost").asInt()).isEqualTo(7);
+            assertThat(facts.get("forkType").asString()).isEqualTo("ROYAL");
+            assertThat(facts.get("cause").asString()).isEqualTo("WALKED_INTO");
+            assertThat(facts.has("piece")).isFalse();
         }
 
         @ParameterizedTest

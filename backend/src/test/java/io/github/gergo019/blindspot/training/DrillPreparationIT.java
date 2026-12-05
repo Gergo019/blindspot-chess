@@ -39,6 +39,7 @@ import io.github.gergo019.blindspot.account.ChessAccountRepository;
 import io.github.gergo019.blindspot.account.UserRepository;
 import io.github.gergo019.blindspot.analysis.MistakeFinding;
 import io.github.gergo019.blindspot.analysis.MistakeFindingRepository;
+import io.github.gergo019.blindspot.analysis.Motif;
 import io.github.gergo019.blindspot.analysis.MoveEvaluationRepository;
 import io.github.gergo019.blindspot.game.Game;
 import io.github.gergo019.blindspot.game.GameRepository;
@@ -113,6 +114,20 @@ class DrillPreparationIT {
         // Nothing left to do: the next run sends no request.
         assertThat(job.runOnce().outcomes()).isEmpty();
         assertThat(stub.requests).hasSize(1);
+    }
+
+    @Test
+    void aFindingOfAnotherMotifIsPreparedTooAndKeepsItsMotif() {
+        // ADR 0006, decision (d): fork drills are prepared as findings arrive, before a unit for them exists.
+        MistakeFinding fork = finding("g1", Instant.parse("2026-11-20T10:00:00Z"));
+        jdbc.update("UPDATE mistake_findings SET motif = 'ALLOWED_KNIGHT_FORK' WHERE id = ?", fork.getId());
+
+        assertThat(job.runOnce().count(Outcome.PREPARED)).isEqualTo(1);
+
+        Drill drill = tx.execute(s -> drills.findAll().get(0));
+        assertThat(drill.getFinding().getId()).isEqualTo(fork.getId());
+        assertThat(drill.getMotif()).isEqualTo(Motif.ALLOWED_KNIGHT_FORK);
+        assertThat(drill.getTask()).isEqualTo(Drill.Task.FIND_SAFE_MOVE);
     }
 
     @Test

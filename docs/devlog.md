@@ -4,6 +4,41 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: The backend accepts, stores and reads knight-fork findings (#129, PR #133)
+
+**Goal:** slice A of the knight fork (#26). The backend handles `ALLOWED_KNIGHT_FORK` findings with their own typed facts (ADR 0006, "What changes where") before the analysis service produces any. Nothing changes for users.
+
+**Changes:**
+- **`AnalyzeApi`:**
+  - `FindingDto.facts` stays raw JSON;
+  - `FindingFacts` is a sealed interface, `HangingPieceFacts | KnightForkFacts`, read by the finding's motif in `AnalysisService.store`;
+  - required facts are checked;
+  - `consequenceOfPly` is optional and left out of the JSON when it is not set.
+- **`FindingResponses.Facts`:** the same union, read by motif in `FindingReadService`, still lenient for older rows.
+- **`countGamesByMotif`:** a native query that ignores findings with `consequenceOfPly`.
+- **Lessons:** `LessonFilling` and `LessonService` take `HangingPieceFacts` and leave consequence findings out.
+- **`Motif.ALLOWED_KNIGHT_FORK`:** keeps `hasDetector = false`.
+
+**Decisions:**
+- **Slice order: consumers first, the producer last.** The backend reads the analysis service's output, so it must accept the new shape before the service sends it. Until #131, no response contains a fork finding, and `main` works after every merge. Rejected: one PR across three modules, which is harder to review and to revert.
+- **The facts are typed in `store`, not by Jackson in the HTTP client.**
+  - The DTO keeps the facts as raw JSON.
+  - `FindingFacts.read(motif, …)` picks the record: an unknown motif, the facts of another motif, and a missing or mistyped fact all fail in one place, as an `INVALID_RESPONSE` (ADR 0005), like an unknown motif today.
+  - ADR 0006 had suggested Jackson's external type id. That would have moved these failures into the client's parsing, with the same outcome but a different path.
+- **Strict on write, lenient on read.** The analysis service must send every fact of its motif, but stored rows are read as before. Missing facts read as null, because older rows hold `{}` or partial facts.
+- **No migration.** `facts` is JSONB (V2), and the motif check constraint has allowed `ALLOWED_KNIGHT_FORK` since V1.
+- **The JSON of a hanging-piece finding is unchanged:** the same seven keys, and no `consequenceOfPly` key unless it is set. A test reads every finding of the analysis service's golden files and writes back the same JSON tree.
+
+**Verification:** `mvn verify` in the pinned Maven image passes: 154 unit tests and 193 integration tests (135 and 187 before). That includes:
+- `AnalysisEndToEndIT` against the real analysis service;
+- `ReadApiIT` and the OpenAPI path test, without loosening any assertion.
+
+**Open points / risks:**
+- **Next slices:** the frontend shows fork findings (#130), then the detector (#131), then the motif is enabled (#132).
+- **`findGameIdsWithMotif`** does not exclude consequences. Only `SchemaIT` uses it; the report uses `countGamesByMotif`.
+
+**Links:** #26, #129, ADR 0006, PR #133.
+
 ## 2026-12-05: ADR 0006, the knight-fork detector (#26, PR #120)
 
 **Goal:** record the `knight-fork-0.1` spec of #26 as ADR 0006, checked against the code and ADR 0004 as they are now. The spec comes from the 2026-11-14 review, before `hanging-0.3` and `hanging-0.4` (#31). Docs only; #26 stays open for the implementation.
