@@ -225,9 +225,12 @@ public class BusinessRuleSteps {
         assertThat(motif("HANGING_PIECE").get("pattern").asBoolean()).as("pattern").isFalse();
     }
 
-    @Then("it does not mention allowed knight forks")
-    public void noKnightForks() {
-        assertThat(motif("ALLOWED_KNIGHT_FORK")).as("knight forks in the report %s", report).isNull();
+    @Then("it says I allowed a knight fork in {int} of my last {int} rapid games")
+    public void reportsKnightForks(int games, int lookedAt) {
+        JsonNode fork = motif("ALLOWED_KNIGHT_FORK");
+        assertThat(fork).as("knight forks in the report %s", report).isNotNull();
+        assertThat(fork.get("gamesWithFinding").asInt()).as("games with the mistake").isEqualTo(games);
+        assertThat(fork.get("sampleSize").asInt()).as("games looked at").isEqualTo(lookedAt);
     }
 
     @Then("I see the explanation {string}")

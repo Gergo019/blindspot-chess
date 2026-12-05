@@ -18,7 +18,7 @@ import io.github.gergo019.blindspot.game.GameRepository;
  * The blind-spot report (#51, {@link PatternRule}): for every motif, in how many of the player's last
  * {@value PatternRule#WINDOW} eligible games it occurred, and whether that reaches the threshold. Every
  * motif that has a detector is listed, also with zero games, and the sample size is always given. Motifs
- * without a detector ({@link Motif#hasDetector()}, for example the knight fork until #26) are left out:
+ * without a detector ({@link Motif#hasDetector()}; the knight fork was one until #132) are left out:
  * nothing looked for them, so a count of zero would be misleading.
  */
 @Service

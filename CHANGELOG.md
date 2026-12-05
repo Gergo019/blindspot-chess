@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The second motif, the allowed knight fork (detector `knight-fork-0.1`, ADR 0006, #26): a mistake or blunder that lets an opponent knight attack two targets (the king, a queen or rook, or a minor piece that cannot be taken back) and win one of them.
+  - **Findings screen:** fork findings show their facts in words and ring the knight's squares and the targets on the board (#130).
+  - **Blind-spot report:** the knight fork is counted by the same rule as hanging pieces, 3 of the last 20 rapid games, once per game (#132). A hanging piece that only follows from a fork the user allowed one move earlier counts for the fork, not twice (#129, #131).
+  - **Demo:** one demo game without a finding is replaced by a real January 2013 game with a knight fork (`016gelpz`, 12. Be2?? Nxc2+), still 20 games (#132).
+  - **Needs a fresh analysis:** games analysed before are not analysed again, so a database from before shows no knight forks. For the demo, start over with `docker compose down -v`.
+  - **Not yet:** knight forks have no unit in the learning journey; their drills are prepared but never offered.
 - End-to-end tests for the learning journey (#97): one serial Playwright sequence on the demo data.
   - **The sequence:** the map before and after, a lesson that needs positions, the start, practice and check puzzles answered with the keyboard and one real drag, the confirm step, a refused second check answer, and the result with its finding links.
   - **Checks:** axe in both themes on the map, a puzzle, an answer and the result.

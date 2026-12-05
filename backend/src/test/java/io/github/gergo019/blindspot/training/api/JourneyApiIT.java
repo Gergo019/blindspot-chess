@@ -223,8 +223,15 @@ class JourneyApiIT {
             JsonNode unit = journey.get("unit");
             assertThat(unit.get("key").asString()).isEqualTo("hanging-piece");
             assertThat(unit.get("motif").asString()).isEqualTo("HANGING_PIECE");
-            // The motif's line, as GET /api/patterns gives it: "in 5 of your last 5 rapid games".
-            assertThat(unit.get("report")).isEqualTo(get("/api/patterns").get("motifs").get(0));
+            // The motif's line, as GET /api/patterns gives it: "in 5 of your last 5 rapid games". The report
+            // lists both motifs since #132, so the line is picked by its motif, not its position.
+            JsonNode hangingLine = null;
+            for (JsonNode line : get("/api/patterns").get("motifs")) {
+                if (line.get("motif").asString().equals("HANGING_PIECE")) {
+                    hangingLine = line;
+                }
+            }
+            assertThat(unit.get("report")).isEqualTo(hangingLine);
             assertThat(unit.get("report").get("gamesWithFinding").asInt()).isEqualTo(5);
             assertThat(unit.get("report").get("sampleSize").asInt()).isEqualTo(5);
 

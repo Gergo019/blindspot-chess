@@ -7,11 +7,9 @@ package io.github.gergo019.blindspot.analysis;
 public enum Motif {
     /**
      * The move let the opponent fork two valuable pieces (or king + piece) with a knight (detector
-     * {@code knight-fork-*}, ADR 0006). The backend already accepts, stores and reads its findings (#129), but
-     * the analysis service has no detector yet (#131): {@code hasDetector} becomes true when the motif is
-     * enabled (#132), after the detector ships.
+     * {@code knight-fork-*}, ADR 0006; enabled in #132).
      */
-    ALLOWED_KNIGHT_FORK(false),
+    ALLOWED_KNIGHT_FORK(true),
     /** The move left a piece that can be captured for free (detector {@code hanging-*}, ADR 0004). */
     HANGING_PIECE(true);
 

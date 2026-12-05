@@ -288,16 +288,20 @@ class ReadApiIT {
         }
 
         @Test
-        void motifsWithoutADetectorAreLeftOutEvenWithFindingsInTheData() throws Exception {
-            // No knight-fork detector exists yet (#26), so "0 of 20" would read as "you never allow forks".
-            IntStream.rangeClosed(1, 3).forEach(i -> finding(doneRapid(player, i), 7, Motif.ALLOWED_KNIGHT_FORK));
+        void bothMotifsHaveADetectorAndAreReportedByTheSameRule() throws Exception {
+            // Since #132 the knight fork has a detector (knight-fork-0.1): 3 games make it a pattern.
+            IntStream.rangeClosed(1, 3)
+                    .forEach(i -> finding(doneRapid(player, i), 7, Motif.ALLOWED_KNIGHT_FORK, FORK_FACTS));
 
             JsonNode report = get("/api/patterns");
             List<String> listed = new ArrayList<>();
             report.get("motifs").forEach(m -> listed.add(m.get("motif").asString()));
-            assertThat(listed).containsExactly("HANGING_PIECE");
-            assertThat(Motif.ALLOWED_KNIGHT_FORK.hasDetector()).isFalse();
-            assertThat(Motif.HANGING_PIECE.hasDetector()).isTrue();
+            assertThat(listed).containsExactlyInAnyOrder("ALLOWED_KNIGHT_FORK", "HANGING_PIECE");
+            JsonNode fork = pattern(report, Motif.ALLOWED_KNIGHT_FORK);
+            assertThat(fork.get("gamesWithFinding").asInt()).isEqualTo(3);
+            assertThat(fork.get("pattern").asBoolean()).isTrue();
+            assertThat(pattern(report, Motif.HANGING_PIECE).get("gamesWithFinding").asInt()).isZero();
+            assertThat(Motif.values()).allMatch(Motif::hasDetector);
         }
 
         @Test

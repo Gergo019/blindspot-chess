@@ -1,0 +1,168 @@
+{
+  "month": "2013-01",
+  "pgnSha256": "8963b6a1620a0e9c77e5515a0744ec133e86869487188af047bb0a74400dee37",
+  "rule": "after the committed run's last analysed game, in the same order and colour rule: the first game whose only finding is a knight fork with forkType ROYAL or KING_AND_PIECE; it replaces the committed run's last game without a finding (game-id order)",
+  "after": "00mq9lvs",
+  "dropped": "00hueiqw",
+  "added": {
+    "id": "016gelpz",
+    "userColor": "WHITE",
+    "finding": {
+      "ply": 23,
+      "evidenceLineUci": "d4c2 e1d2 c2a1 e2d3",
+      "detectorVersion": "knight-fork-0.1",
+      "motif": "ALLOWED_KNIGHT_FORK",
+      "facts": {
+        "forkSquare": "c2",
+        "knightFrom": "d4",
+        "givesCheck": true,
+        "targets": [
+          {
+            "piece": "rook",
+            "square": "a1",
+            "defended": false
+          },
+          {
+            "piece": "king",
+            "square": "e1",
+            "defended": false
+          }
+        ],
+        "captured": {
+          "piece": "rook",
+          "square": "a1"
+        },
+        "capturePly": 3,
+        "materialLost": 5,
+        "forkType": "KING_AND_PIECE",
+        "movedPiece": "bishop",
+        "movedFrom": "f1",
+        "movedTo": "e2",
+        "cause": "IGNORED_THREAT"
+      }
+    }
+  },
+  "analysed": [
+    {
+      "id": "00mriltu",
+      "userColor": "BLACK",
+      "plies": 29,
+      "seconds": 7.4,
+      "findings": [
+        {
+          "ply": 26,
+          "motif": "HANGING_PIECE"
+        }
+      ],
+      "selected": false
+    },
+    {
+      "id": "00niptx8",
+      "userColor": "WHITE",
+      "plies": 61,
+      "seconds": 34.8,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00ookmfy",
+      "userColor": "BLACK",
+      "plies": 95,
+      "seconds": 20.0,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00riocs3",
+      "userColor": "BLACK",
+      "plies": 58,
+      "seconds": 15.0,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00rzrg5n",
+      "userColor": "WHITE",
+      "plies": 57,
+      "seconds": 17.2,
+      "findings": [
+        {
+          "ply": 43,
+          "motif": "HANGING_PIECE"
+        }
+      ],
+      "selected": false
+    },
+    {
+      "id": "00s752vj",
+      "userColor": "BLACK",
+      "plies": 78,
+      "seconds": 27.1,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00sbc6wk",
+      "userColor": "WHITE",
+      "plies": 76,
+      "seconds": 14.8,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00sw81st",
+      "userColor": "BLACK",
+      "plies": 53,
+      "seconds": 10.8,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00un4s6u",
+      "userColor": "WHITE",
+      "plies": 64,
+      "seconds": 12.2,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00yplqvt",
+      "userColor": "BLACK",
+      "plies": 72,
+      "seconds": 31.8,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "00zzznrr",
+      "userColor": "WHITE",
+      "plies": 60,
+      "seconds": 26.3,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "0122dowi",
+      "userColor": "BLACK",
+      "plies": 44,
+      "seconds": 9.0,
+      "findings": [],
+      "selected": false
+    },
+    {
+      "id": "016gelpz",
+      "userColor": "WHITE",
+      "plies": 87,
+      "seconds": 15.3,
+      "findings": [
+        {
+          "ply": 23,
+          "motif": "ALLOWED_KNIGHT_FORK"
+        }
+      ],
+      "selected": true
+    }
+  ],
+  "secondsTotal": 244.1,
+  "secondsAnalysing": 241.7
+}

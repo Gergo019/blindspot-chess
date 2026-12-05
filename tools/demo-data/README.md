@@ -1,9 +1,10 @@
 # Demo data from the Lichess open database
 
 `select_demo_games.py` picks the games behind the backend's `demo` profile
-(`backend/src/main/resources/demo/games.ndjson`): about 20 real, finished
+(`backend/src/main/resources/demo/games.ndjson`): 20 real, finished
 rapid games for one fictional player, `demo`, some of them with a
-hanging-piece finding and some with none. Run it once, locally, when the
+hanging-piece finding, one with a knight fork (since #132, see
+[The knight-fork game](#the-knight-fork-game-132)) and the rest with none. Run it once, locally, when the
 selection rules or the detector change; CI never downloads the database.
 
 ## Source and licence
@@ -123,3 +124,47 @@ When the backend analyses the demo games itself, it finds the same 7 findings on
 **Since `hanging-0.3` (#31), unchanged in `hanging-0.4`,** the demo shows 5 of these 7 findings: `008j6z3b` (ply 9), `008pkspi` (36), `00ckuzm1` (66), `00jay4x6` (22) and `00lv6mdm` (16). `00hjmrjd` (20) is an even trade the user started, and `00mq9lvs` (47) costs only 1 point against the engine's best line. No new finding appears. The selection was made with `hanging-0.2` and is not re-run: 5 games is still above the pattern threshold of 3. Re-run the tool if a later detector version drops the demo below 3.
 
 Some PGNs say `Rated Classical game`: in 2013 Lichess labelled 5+5 and similar time controls "Classical". By today's rule they are rapid, and the importer does not read the `Event` tag.
+
+## The knight-fork game (#132)
+
+With `knight-fork-0.1` (ADR 0006, #131) none of the 20 games above has a knight fork, so the demo could not show the second motif. The committed selection is kept (re-running it with today's detectors would change the hanging-piece games and the journey), and **one game without a finding makes way for one knight-fork game**. The rule, in the same tool (`--add-knight-fork-after`), so it is reproducible:
+
+- **Added:** continue the scan right after the committed run's last analysed game (`00mq9lvs`), in the same order and with the same colour rule, and take the first game whose only finding is a knight fork involving the king (`forkType` `ROYAL` or `KING_AND_PIECE`: the easiest kind to see on a board).
+- **Dropped:** the committed run's last game without a finding in game-id order, `00hueiqw`: the game a quota of 12 games without a finding would have left out. Nothing in the tests names it, and it has no finding with today's detectors.
+- **Opponents** are renumbered in game-id order (rule 5), so `00jay4x6`, `00lv6mdm` and `00mq9lvs` play `opponent_17` to `opponent_19`; their records are otherwise byte-identical.
+
+Run on 2026-12-05 with the analysis service of `main` (`hanging-0.4`, `knight-fork-0.1`), Stockfish 19 at depth 16, on an Apple M4 (Docker, arm64), after steps 1 and 2 above:
+
+```bash
+uv run --no-project --with-requirements tools/demo-data/requirements.txt python -I \
+  tools/demo-data/select_demo_games.py \
+  --pgn tools/demo-data/cache/lichess_db_standard_rated_2013-01.pgn \
+  --month 2013-01 \
+  --service-url http://localhost:58000 \
+  --output backend/src/main/resources/demo/games.ndjson \
+  --committed-report tools/demo-data/selection-2013-01.json \
+  --add-knight-fork-after 00mq9lvs \
+  --report tools/demo-data/selection-2013-01-knight-fork.json
+```
+
+**13** games analysed in 244 s (242 s analysis) before the first clear knight fork; its report is `selection-2013-01-knight-fork.json`.
+
+| Game | `demo` plays | Half-moves | Analysis (s) | Findings (ply) | Selected |
+|---|---|---|---|---|---|
+| `00mriltu` | Black | 29 | 7.4 | hanging piece (26) | no |
+| `00niptx8` | White | 61 | 34.8 | – | no |
+| `00ookmfy` | Black | 95 | 20.0 | – | no |
+| `00riocs3` | Black | 58 | 15.0 | – | no |
+| `00rzrg5n` | White | 57 | 17.2 | hanging piece (43) | no |
+| `00s752vj` | Black | 78 | 27.1 | – | no |
+| `00sbc6wk` | White | 76 | 14.8 | – | no |
+| `00sw81st` | Black | 53 | 10.8 | – | no |
+| `00un4s6u` | White | 64 | 12.2 | – | no |
+| `00yplqvt` | Black | 72 | 31.8 | – | no |
+| `00zzznrr` | White | 60 | 26.3 | – | no |
+| `0122dowi` | Black | 44 | 9.0 | – | no |
+| `016gelpz` | White | 87 | 15.3 | knight fork (23) | **yes** |
+
+(`00ookmfy` and `00riocs3` are both Black: a game between them was skipped for its length, and the colour follows the index among all candidates.)
+
+**`016gelpz`**, `demo` as White, 23 January 2013: **12. Be2??** allows **12… Nxc2+**, which takes a pawn and forks the king on e1 and the rook on a1; after 13. Kd2 Nxa1 14. Bd3 White is 5 points behind the best line. The facts: `forkType` `KING_AND_PIECE`, `cause` `IGNORED_THREAT` (Nxc2+ was already possible before Be2), the rook taken at evidence move 3. In the game Black did play 12… Nxc2+ and 13… Nxa1 (after 13. Kd1), and White still won. The game produces no hanging-piece finding, so the five hanging pieces and the journey are unchanged (verified by analysing all 20 games before and after; see the devlog of #132).
