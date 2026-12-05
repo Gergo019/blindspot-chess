@@ -4,6 +4,28 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: Main's lint fixed after the merge order of #112 and #117 (PR #121)
+
+**Goal:** make main's CI green again. It failed on lint from #112 on, so every PR's Frontend job failed and the Compose and e2e jobs were skipped.
+
+**Changes:** in `frontend/src/lesson/LessonScreen.test.tsx`, the `waitFor` in `expectFocusMovesTo` takes a block body instead of an arrow shorthand. The assertion is unchanged.
+
+**Decisions:**
+- **Cause: the merge order, not either PR alone.**
+  - #117 added `waitFor(() => expect(element).toHaveFocus())` and passed with `@testing-library/jest-dom` 7.0.1.
+  - #112 bumped `@testing-library/jest-dom` to 8.0.0, where `toHaveFocus()` returns `void`, and passed on a base without #117.
+  - With both on main, `@typescript-eslint/no-confusing-void-expression` reports the shorthand.
+- **Fix the code, not the rule:** the rule is part of the strict type-checked set and catches real mistakes elsewhere.
+
+**Verification:**
+- In the pinned Node image with main's dependencies, main's file reproduces the error.
+- The fix passes lint, Prettier, typecheck and all 16 test files.
+- CI passes on the PR.
+
+**Open points / risks:** a Dependabot PR is tested against the base it was opened on. Two PRs that each pass can still fail together on main. The required checks don't demand an up-to-date branch, so this can happen again. If it does more often, the fix would be to require PRs to be up to date before merging (a branch protection setting), at the cost of more CI runs.
+
+**Links:** #112, #117, PR #121.
+
 ## 2026-12-05: The lesson screen's focus tests wait for the focus (#116, PR #117)
 
 **Goal:** find and fix why the main run for #111 failed in `LessonScreen.test.tsx` ("shows a mastered lesson per position…") on `toHaveFocus()`. The focus was on `<body>`; a rerun passed.
