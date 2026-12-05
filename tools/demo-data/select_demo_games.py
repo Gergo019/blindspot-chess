@@ -9,6 +9,10 @@ same analysis service give the same selection.
 Writes the games for the fictional demo player as NDJSON in the Lichess
 game-export format the backend importer reads, plus a JSON report.
 
+Extend mode (--add-knight-fork-after, #132) keeps an existing selection and
+swaps its last game without a finding for the first clear knight fork found
+by continuing the same scan.
+
 See README.md in this folder for the exact steps.
 """
 
@@ -190,6 +194,101 @@ def export_record(candidate: Candidate, game: chess.pgn.Game, user_color: str, o
     return record
 
 
+CLEAR_FORK_TYPES = {"ROYAL", "KING_AND_PIECE"}
+
+
+def is_clear_knight_fork(findings: list[dict]) -> bool:
+    """The game's only finding is a knight fork that involves the king: the easiest kind to see on a board."""
+    return (
+        len(findings) == 1
+        and findings[0]["motif"] == "ALLOWED_KNIGHT_FORK"
+        and findings[0]["facts"]["forkType"] in CLEAR_FORK_TYPES
+    )
+
+
+def write_selection(path: Path, pgn: Path, selected: list[tuple[Candidate, str]], month: str) -> None:
+    """The selected games in game-id order, opponents numbered in that order (rule 5)."""
+    selected = sorted(selected, key=lambda s: s[0].game_id)
+    lines = []
+    for number, (candidate, user_color) in enumerate(selected, start=1):
+        game = read_game(pgn, candidate.offset)
+        record = export_record(candidate, game, user_color, f"opponent_{number:02d}", month)
+        lines.append(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def add_knight_fork(args: argparse.Namespace, candidates: list[Candidate], started: float) -> int:
+    """Extend mode (#132): one game without a finding makes way for the first clear knight fork.
+
+    The committed selection was made with hanging-0.2 and is kept as it is (README, "The committed
+    selection"), so it is not re-run. Instead:
+    - the scan continues in the same order and with the same colour rule, right after the committed run's
+      last analysed game, and takes the first game whose only finding is a knight fork involving the king
+      (forkType ROYAL or KING_AND_PIECE);
+    - the game dropped is the committed run's last game without a finding in game-id order, which is what a
+      quota of 12 games without a finding would have left out.
+    """
+    by_id = {c.game_id: (index, c) for index, c in enumerate(candidates)}
+    committed = json.loads(args.committed_report.read_text(encoding="utf-8"))
+    without = sorted(a["id"] for a in committed["analysed"] if a.get("selected") and a.get("findings") == 0)
+    dropped = without[-1]
+    kept = []
+    for line in args.output.read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        if record["id"] == dropped:
+            continue
+        user_color = "WHITE" if record["players"]["white"]["user"]["id"] == DEMO_USER else "BLACK"
+        kept.append((by_id[record["id"]][1], user_color))
+
+    analysed: list[dict] = []
+    added = None
+    for index in range(by_id[args.add_knight_fork_after][0] + 1, len(candidates)):
+        candidate = candidates[index]
+        game = read_game(args.pgn, candidate.offset)
+        plies = sum(1 for _ in game.mainline_moves())
+        if not MIN_PLIES <= plies <= MAX_PLIES:
+            continue
+        user_color = "WHITE" if index % 2 == 0 else "BLACK"
+        try:
+            result, seconds = analyse(args.service_url, movetext(game), user_color)
+        except urllib.error.HTTPError as e:
+            analysed.append({"id": candidate.game_id, "userColor": user_color, "plies": plies, "error": e.code})
+            continue
+        findings = result["findings"]
+        take = is_clear_knight_fork(findings)
+        entry = {"id": candidate.game_id, "userColor": user_color, "plies": plies, "seconds": round(seconds, 1),
+                 "findings": [{"ply": f["ply"], "motif": f["motif"]} for f in findings], "selected": take}
+        analysed.append(entry)
+        print(f"  {candidate.game_id} {user_color:5} {plies:3} plies {seconds:5.1f}s "
+              f"{[(f['ply'], f['motif']) for f in findings]} {'SELECTED' if take else ''}", flush=True)
+        if take:
+            added = (candidate, user_color, findings[0])
+            break
+    if added is None:
+        print("No clear knight fork in the rest of this month", file=sys.stderr)
+        return 1
+
+    write_selection(args.output, args.pgn, [*kept, added[:2]], args.month)
+    elapsed = time.monotonic() - started
+    report = {
+        "month": args.month,
+        "pgnSha256": hashlib.sha256(args.pgn.read_bytes()).hexdigest(),
+        "rule": "after the committed run's last analysed game, in the same order and colour rule: the first game "
+                "whose only finding is a knight fork with forkType ROYAL or KING_AND_PIECE; it replaces the "
+                "committed run's last game without a finding (game-id order)",
+        "after": args.add_knight_fork_after,
+        "dropped": dropped,
+        "added": {"id": added[0].game_id, "userColor": added[1], "finding": added[2]},
+        "analysed": analysed,
+        "secondsTotal": round(elapsed, 1),
+        "secondsAnalysing": round(sum(a.get("seconds", 0) for a in analysed), 1),
+    }
+    args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"dropped {dropped}, added {added[0].game_id} after {len(analysed)} analysed, in {elapsed:.0f} s")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pgn", type=Path, required=True, help="decompressed monthly PGN file")
@@ -199,12 +298,22 @@ def main() -> int:
     parser.add_argument("--without-finding", type=int, default=13, help="games without any finding")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument(
+        "--add-knight-fork-after",
+        metavar="GAME_ID",
+        help="extend mode (knight-fork-0.1, #132): keep the selection in --output, continue the scan after "
+        "GAME_ID (the committed run's last analysed game), add the first knight-fork game and drop the last "
+        "game without a finding of --committed-report; writes --output and --report (the extension's report)",
+    )
+    parser.add_argument("--committed-report", type=Path, help="the committed run's report (extend mode)")
     args = parser.parse_args()
 
     started = time.monotonic()
     total, candidates = scan(args.pgn)
     candidates.sort(key=lambda c: c.game_id)
     print(f"{total} games, {len(candidates)} finished rated standard rapid games by headers", flush=True)
+    if args.add_knight_fork_after:
+        return add_knight_fork(args, candidates, started)
 
     # The user's colour alternates along the sorted candidates: even index White, odd Black.
     selected: list[tuple[Candidate, chess.pgn.Game, str, dict]] = []
