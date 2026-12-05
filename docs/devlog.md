@@ -4,6 +4,42 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: ADR 0006, the knight-fork detector (#26, PR #120)
+
+**Goal:** record the `knight-fork-0.1` spec of #26 as ADR 0006, checked against the code and ADR 0004 as they are now. The spec comes from the 2026-11-14 review, before `hanging-0.3` and `hanging-0.4` (#31). Docs only; #26 stays open for the implementation.
+
+**Changes:**
+- **`docs/decisions/0006-knight-fork-detector.md`:** contains
+  - the scope decisions: its own motif, known misses stay misses, unit later;
+  - rules 1 to 6, the typed facts and the evidence line;
+  - where each double-counting rule lives;
+  - "What changes where" (design only);
+  - a "Verification" section;
+  - the open questions.
+
+**Decisions:**
+- **Rule 5 uses the `hanging-0.4` window,** with a floor at the knight's capture. Without the floor, F1's window stops at Rac8 and measures 0. Rejected: the spec's capture-only extension, which `hanging-0.3` replaced.
+- **`consequenceOfPly` and the repeated-fork rule go in `analyze_game`,** the only place that sees a game's findings in order. The consequence exclusion from pattern counts goes in the backend's count query.
+- **`consequenceOfPly` needs the fork to have been played** in the game, and the hanging piece to be one of its targets.
+
+**Verification:**
+- **Legality:** every FEN is legal and every line legal (python-chess).
+- **Engine:** F1 to F7, N4, N8 and N10 run through the service's own `Engine` and `classify` (Stockfish 19, depth 16, 1 thread, 64 MB). Results are identical on amd64 and arm64.
+- **Agreement:** all engine rows are BLUNDERs with the issue's PVs.
+- **Losses that disagree with the issue:** F2 and F4 measure 7 (the issue says 6), and N4's hanging piece measures 12 (the issue says 11). Both are because of the best-line baseline.
+- **Hand-set rows:** legal, and their stated reasons hold.
+
+**Open points / risks:**
+- **Gergo updates #26** with the corrections: the window, the loss measure, the mate rule number, the losses and the acceptance criteria.
+- **Open questions in the ADR:**
+  - the order of `cause`;
+  - the version of a hanging finding with `consequenceOfPly`;
+  - consequence findings in lessons;
+  - fork drills before a fork unit exists.
+- **The scratch verification script was not committed.**
+
+**Links:** #26, #31, #35, #41, ADR 0004, PR #120.
+
 ## 2026-12-05: The lesson screen's focus tests wait for the focus (#116, PR #117)
 
 **Goal:** find and fix why the main run for #111 failed in `LessonScreen.test.tsx` ("shows a mastered lesson per position…") on `toHaveFocus()`. The focus was on `<body>`; a rerun passed.
