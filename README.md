@@ -102,7 +102,7 @@ docker compose up --build
 | Analysis service | no published port; only the backend calls it, on the Compose network. Its health (the pinned Stockfish version, depth, threads and hash size): `docker compose exec analysis-service python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`. `POST /analyze`: see [analysis-service](analysis-service/README.md) |
 | PostgreSQL | `localhost:5432` (db/user/password from `.env`) |
 
-**Demo (the default in `.env.example`):** `SPRING_PROFILES_ACTIVE=demo` loads 20 real rapid games from the [Lichess open database](https://database.lichess.org/) (January 2013, CC0) for a fictional player `demo` on the first start. The background analysis then works through them one at a time, in about 4 to 8 minutes depending on the machine (7.5 minutes measured on a fresh clone for v0.2.0, about 6 in CI). Afterwards the database holds 20 analysed games, with hanging-piece findings in 5 of them (`hanging-0.4`) and a knight fork in 1 (`knight-fork-0.1`: 12. Be2?? Nxc2+ in game `016gelpz`). The blind-spot report then shows the hanging piece as a pattern (5 of 20 games) and the knight fork below the threshold (1 of 20). The puzzles for the [learning journey](#try-the-learning-journey) are then prepared from those findings in the background, which takes a few more minutes. No Lichess account or token is needed, and the demo profile never calls the Lichess API. **Open http://localhost:8081** to see the findings: the blind-spot report and the list fill in as the games are analysed. To look at them in the database instead:
+**Demo (the default in `.env.example`):** `SPRING_PROFILES_ACTIVE=demo` loads 20 real rapid games from the [Lichess open database](https://database.lichess.org/) (January 2013, CC0) for a fictional player `demo` on the first start. The background analysis then works through them one at a time, in about 4 to 8 minutes depending on the machine (7.5 minutes measured on a fresh clone for v0.2.0, about 6 in CI). Afterwards the database holds 20 analysed games, with hanging-piece findings in 5 of them (`hanging-0.4`) and a knight fork in 1 (`knight-fork-0.1`: 12. Be2?? Nxc2+ in game `016gelpz`). The blind-spot report then shows the hanging piece as a pattern (5 of 20 games) and the knight fork below the threshold (1 of 20). The puzzles for the [learning journey](#try-the-learning-journey) are then prepared from those findings in the background, usually within a minute of the analysis (20 s on a fresh clone for v0.3.0). No Lichess account or token is needed, and the demo profile never calls the Lichess API. **Open http://localhost:8081** to see the findings: the blind-spot report and the list fill in as the games are analysed. To look at them in the database instead:
 
 ```bash
 docker compose exec db psql -U blindspot -d blindspot -c \
@@ -155,7 +155,7 @@ The Journey (since v0.3.0; [ADR 0008](docs/decisions/0008-learning-journey.md), 
 
 ### Try the learning journey
 
-Since v0.3.0. After `docker compose up` with the demo profile and the demo analysis (above), wait a few more minutes while the puzzles are prepared in the background (`frontend/e2e/wait-for-demo.sh` waits for both).
+Since v0.3.0. After `docker compose up` with the demo profile and the demo analysis (above), wait until the puzzles are prepared in the background, usually within a minute (`frontend/e2e/wait-for-demo.sh` waits for both).
 
 1. Open http://localhost:8081/journey and choose lesson 1, the recommended one.
 2. Press "Start lesson".
