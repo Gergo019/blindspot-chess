@@ -4,6 +4,55 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: The knight-fork motif is enabled, with a real fork in the demo (#132, PR #136)
+
+**Goal:** slice D, the last of the knight fork (#26). The blind-spot report counts knight forks, and the demo shows one. Before this, new games already got fork findings (#131) and the screen showed them (#130), but the report left the motif out (`hasDetector = false`), and none of the 20 demo games had a fork.
+
+**Changes:**
+- **Backend:** `Motif.ALLOWED_KNIGHT_FORK` has `hasDetector = true`. `undetected_motifs.feature`, `ReadApiIT` and `JourneyApiIT` expect both motifs.
+- **Demo data:**
+  - `016gelpz` replaces `00hueiqw`, still 20 games;
+  - the selection tool has an extend mode, with its own report;
+  - `tools/demo-data/README.md` explains the rule.
+- **e2e:**
+  - the card lists both motifs;
+  - 6 findings in a known order;
+  - a fork scenario with axe;
+  - `wait-for-demo.sh` waits for 6 findings.
+- **Docs:** the README and the CHANGELOG (Unreleased).
+
+**Decisions:**
+- **Keep the committed demo selection and swap one game.** The selection was made with `hanging-0.2`. Re-running it with today's detectors would change the hanging-piece games, and with them the journey and the e2e journey. So one game leaves and one comes in, by a rule in the same tool:
+  - **Added:** the scan continues after the committed run's last game (`00mq9lvs`) in the same order and with the same colour rule. It takes the first game whose only finding is a knight fork involving the king (`ROYAL` or `KING_AND_PIECE`).
+  - **Dropped:** the committed run's last game without a finding (`00hueiqw`), what a quota of 12 would have left out. Nothing names it, and it has no finding today.
+  - **Rejected:** hand-picking a game, which is not reproducible.
+- **The fork game:** `016gelpz`, `demo` as White, 23 January 2013.
+  - 12. Be2?? Nxc2+ takes a pawn and forks the king on e1 and the rook on a1; after 13. Kd2 Nxa1 14. Bd3 it is 5 points behind the best line.
+  - `KING_AND_PIECE`, cause `IGNORED_THREAT`: Nxc2+ was already possible before Be2.
+  - It was the 13th game after the committed run. Two of the 12 before it had a hanging piece only, and the rest no finding.
+  - In the real game Black played the fork and took the rook (after 13. Kd1), so the finding matches what happened on the board.
+- **Opponent names:** renumbered in game-id order, as the tool's rule 5 says. Three games shift by one (`opponent_17` to `opponent_19`); their records are otherwise byte-identical. Nothing in the tests uses the names; the analysis service's golden files keep their own copies.
+- **No UI change for the report.** The card already sorts motifs by games, so the hanging piece (5) stays first and the knight fork (1) shows the existing below-threshold text. The API lists motifs in enum order (`ALLOWED_KNIGHT_FORK` first), which is why `JourneyApiIT` now picks its line by motif.
+
+**Verification:**
+- **The demo, analysed before and after with the analysis service of `main`:** the same 5 hanging pieces (same plies, lines and facts), plus the fork at ply 23 of `016gelpz`. Nothing else changes; the table is in PR #136.
+- **Local test runs:**
+  - backend: `mvn verify`, 154 unit and 193 integration tests;
+  - frontend: lint, Prettier, typecheck, tests and build;
+  - analysis service: 234 tests;
+  - e2e: 20 of 20 on a fresh demo stack, in a separate Compose project so the local database was not touched.
+- **Demo time:**
+  - Analysing all 20 games directly took 260 s before and 211 s after, run-to-run noise.
+  - The e2e wait locally: 253 s to analysed, 263 s to lesson 1's drills. The fork's drill is prepared in the same queue and added no visible delay here.
+  - CI's wait step had a median of 5.4 min before (#25); this PR's CI run gives the after value.
+
+**Open points / risks:**
+- **Existing databases** keep their old analysis: the README says to start over with `docker compose down -v` to see the fork.
+- **No knight-fork journey unit yet** (an amendment of ADR 0008). The fork's drill is prepared but never offered (ADR 0006, decision (d)).
+- **Known misses** stay with #41 and #35.
+
+**Links:** #26, #129 to #132, ADR 0006, PR #136.
+
 ## 2026-12-05: The knight-fork detector, knight-fork-0.1 (#131, PR #135)
 
 **Goal:** slice C of the knight fork (#26). The analysis service produces `ALLOWED_KNIGHT_FORK` findings as ADR 0006 specifies. The backend and the findings screen already handle them (#133, #134).
