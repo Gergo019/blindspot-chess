@@ -1,10 +1,11 @@
 #!/usr/bin/env sh
 # Waits until the demo data is ready for the end-to-end tests (#52, #97):
-#   1. fully analysed: the blind-spot report's sample size reaches 20 (all 20 demo games DONE) and the 5 demo
-#      findings exist;
+#   1. fully analysed: the blind-spot report's sample size reaches 20 (all 20 demo games DONE) and the 6 demo
+#      findings exist (5 hanging pieces and, since #132, 1 knight fork);
 #   2. its drills prepared: lesson 1 of the journey needs no more positions (positionsNeeded 0 in
 #      GET /api/journey). The drills are prepared in the background after the analysis, about a minute each,
-#      so until all 5 exist the map truthfully says lesson 1 still needs positions.
+#      so until all 5 hanging-piece drills exist the map truthfully says lesson 1 still needs positions. The
+#      knight fork's drill is prepared in the same queue (newest game first), but no lesson uses it.
 # Used by CI and for local runs (README). One timeout covers both waits.
 # Usage: e2e/wait-for-demo.sh [base-url] [timeout-seconds]
 set -eu
@@ -22,7 +23,7 @@ while :; do
   case "$patterns" in
     *'"sampleSize":20'*)
       case "$findings" in
-        *'"totalItems":5'*) echo "Demo data analysed after $(( $(date +%s) - start ))s: $patterns"; break ;;
+        *'"totalItems":6'*) echo "Demo data analysed after $(( $(date +%s) - start ))s: $patterns"; break ;;
       esac ;;
   esac
   if timed_out; then
