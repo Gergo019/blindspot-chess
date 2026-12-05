@@ -55,7 +55,9 @@ async function play(move: string) {
  * if it never does.
  */
 async function expectFocusMovesTo(element: HTMLElement) {
-  await waitFor(() => expect(element).toHaveFocus());
+  await waitFor(() => {
+    expect(element).toHaveFocus();
+  });
 }
 
 function status() {
