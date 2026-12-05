@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../App";
 import {
@@ -46,6 +46,16 @@ function posts(fetchMock: ReturnType<typeof mockApi>): Call[] {
 async function play(move: string) {
   const field = await screen.findByLabelText("Your move");
   await userEvent.type(field, `${move}{Enter}`);
+}
+
+/**
+ * The answer, the notice and the result take the focus in an effect, which React runs in a task of its own
+ * after the element is in the DOM. A findBy* query can resolve in between, so a one-shot toHaveFocus() right
+ * after it fails on a busy machine (#116). This waits for the focus to land on the element, and still fails
+ * if it never does.
+ */
+async function expectFocusMovesTo(element: HTMLElement) {
+  await waitFor(() => expect(element).toHaveFocus());
 }
 
 function status() {
@@ -127,7 +137,7 @@ describe("Practice puzzles", () => {
     await play("Nxd4");
 
     const heading = await screen.findByRole("heading", { name: "Correct" });
-    expect(heading).toHaveFocus();
+    await expectFocusMovesTo(heading);
     expect(posts(fetchMock)).toEqual([
       { method: "POST", path: `${PATH}/items/1/answer`, body: { moveUci: "f3d4" } },
     ]);
@@ -215,7 +225,7 @@ describe("Mastery check puzzles", () => {
 
     const notice = await screen.findByRole("region", { name: "Notice" });
     expect(notice).toHaveTextContent("it had been answered already, or the lesson changed");
-    expect(notice).toHaveFocus();
+    await expectFocusMovesTo(notice);
     expect(await screen.findByRole("heading", { name: "Position 5 of 5" })).toBeInTheDocument();
     expect(calls(fetchMock).filter((c) => c.method === "GET" && c.path === PATH)).toHaveLength(2);
   });
@@ -310,7 +320,7 @@ describe("The result", () => {
     });
 
     const heading = await screen.findByRole("heading", { name: "Result: Hanging pieces 1" });
-    expect(heading).toHaveFocus();
+    await expectFocusMovesTo(heading);
     const result = within(heading.closest("section") as HTMLElement);
     expect(result.getByText(/^Mastered:/)).toBeInTheDocument();
     const rows = result.getAllByRole("listitem");
@@ -328,7 +338,10 @@ describe("The result", () => {
     expect(result.getByText(/not a test of whether the lesson carries over/)).toBeInTheDocument();
     expect(result.queryByRole("button", { name: "Retry the mastery check" })).not.toBeInTheDocument();
 
-    await userEvent.click(await result.findByRole("button", { name: "Next lesson: Hanging pieces 2" }));
+    const next = await result.findByRole("button", { name: "Next lesson: Hanging pieces 2" });
+    // The journey loads after the result is shown; its render must not take the focus from the heading.
+    expect(heading).toHaveFocus();
+    await userEvent.click(next);
     expect(window.location.pathname).toBe("/journey/lessons/hanging-piece/2");
   });
 

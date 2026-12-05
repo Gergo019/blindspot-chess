@@ -4,6 +4,34 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: The lesson screen's focus tests wait for the focus (#116, PR #117)
+
+**Goal:** find and fix why the main run for #111 failed in `LessonScreen.test.tsx` ("shows a mastered lesson per position…") on `toHaveFocus()`. The focus was on `<body>`; a rerun passed.
+
+**Changes:**
+- **`frontend/src/lesson/LessonScreen.test.tsx`:** three tests now wait for the focus with `waitFor`, through a helper, `expectFocusMovesTo`: the "Correct" heading, the 409 notice and the result heading.
+- **The result test also checks** that the heading keeps the focus after the journey has loaded.
+- **No change to the screen.**
+
+**Decisions:**
+- **Cause (a): the test asserted too early.**
+  - The focus moves in a `useEffect`, which React 19 runs in its own scheduler task after the commit (`setImmediate` in Node).
+  - `findBy*` resolves when the element is in the DOM, then Testing Library waits one `setTimeout(0)`. On a busy runner that timer comes first.
+  - The screen itself is right: the focus lands in the next task and stays.
+- **Rejected: moving the focus in `useLayoutEffect` or a ref callback** to make the one-shot assertion pass. That would change the product to suit the test, and nothing is wrong for users.
+- **Rejected: retries or a longer timeout.** `waitFor` keeps the assertion: it still fails if the focus never lands.
+- **"Submit move" and the first promotion button keep their one-shot check.** They appear inside a user-event action, whose `act()` flushes the effect before it returns.
+
+**Verification:** the same commands were run before and after, in the pinned Node 26 image.
+- **Load** (4 containers at 2 CPUs; lesson, journey and PuzzleBoard tests; `--repeats 19`): 1 focus failure before (409 notice), 0 after.
+- **React's scheduler slowed** (a scratch setup file routes `setImmediate` through a 2 ms timer): 2 of 52 tests failed in 7 of 20 repetitions before, 0 after.
+- **Mutation check** (`focus()` a no-op): the three rewritten tests fail.
+- **Full checks:** lint, Prettier, typecheck and 204 tests pass.
+
+**Open points / risks:** a new focus test after an asynchronous answer or load needs the same helper. A one-shot check is only safe inside a user-event action.
+
+**Links:** #116, PR #117, failed run 47310936114.
+
 ## 2026-12-04: SECURITY.md and frontend/README.md describe the learning journey (PR #115)
 
 **Goal:** close the two stale texts the #111 entry below lists as open points. Docs only.
