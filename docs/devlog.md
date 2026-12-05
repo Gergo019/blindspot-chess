@@ -4,6 +4,42 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: The knight-fork detector, knight-fork-0.1 (#131, PR #135)
+
+**Goal:** slice C of the knight fork (#26). The analysis service produces `ALLOWED_KNIGHT_FORK` findings as ADR 0006 specifies. The backend and the findings screen already handle them (#133, #134).
+
+**Changes:**
+- **`app/detectors/window.py`:** the window code moved out of `hanging_piece.py` unchanged, plus a `floor` parameter and the shared first-reply predicate `captures_a_piece`.
+- **`app/detectors/knight_fork.py`:** the detector, pure, with the same inputs as `hanging_piece.detect`.
+- **`app/detectors/consequences.py`:** the game-level `consequenceOfPly` rule.
+- **`app/models.py`:** `Finding` is a union on `motif`.
+- **`app/engine.py`:** runs both detectors.
+- **Docs:** the analysis-service README; one sentence in ADR 0006 on how slice A typed the facts.
+
+**Decisions:**
+- **Precise rules where the ADR leaves room:**
+  - **The king is a target** only if the knight attacks its square: the knight itself checks.
+  - **`defended` means a legal recapture,** not "a user piece attacks the square": the user could take back on the square if the knight took there. The two differ only for a pinned defender, or one that cannot leave a check. Rule 3 already uses the legal recapture for bishops and knights, so `defended` is always false for them, as the ADR says.
+  - **Targets are listed in square order,** a1 first.
+  - **REMOVED_GUARD** is attack-based (pins ignored).
+  - **IGNORED_THREAT** replays p1 in the position before M with the opponent to move.
+  - **Rule 4** also checks that the piece the knight takes is the target recorded after p1.
+- **One predicate for both rule 2s.** Both detectors call `captures_a_piece`, so the two motifs exclude each other by construction. If both ever fire, `analyze_game` raises instead of dropping a finding.
+- **The consequence rule runs on the game's findings,** not in a detector, so a hanging finding keeps `hanging-0.4` (decision (b)).
+
+**Verification:**
+- **Tests:** 234 tests pass on arm64. The amd64 run (emulated) failed one `/judge` golden on its 60 s budget under load; it passed on an idle rerun.
+- **Golden files:** unchanged. Neither golden game has a fork.
+- **Demo:** none of the 20 demo games has a fork either; the same 5 hanging pieces are found. Slice D needs a game with a fork for the demo and e2e.
+- **Timing:** the fork detector takes 0.1 to 0.5 ms per golden game.
+
+**Open points / risks:**
+- **No re-analysis:** existing games are not re-analysed when a detector version changes; only new games get fork findings.
+- **Report and lessons:** fork findings of new games appear in the findings list at once. The pattern report lists the motif only from #132 (`hasDetector`). Lessons never use them (ADR 0006, decision (d)).
+- **Drill preparation** calls `POST /judge` for each fork finding, about 5 s each (the devlog of #36 measured about 25 s for the 5 demo findings). It adds nothing for the demo games, which have no fork.
+
+**Links:** #26, #131, #133, #134, ADR 0006, PR #135.
+
 ## 2026-12-05: The findings screen shows knight-fork findings (#130, PR #134)
 
 **Goal:** slice B of the knight fork (#26). The findings screen shows `ALLOWED_KNIGHT_FORK` findings as the backend returns them since #133. Nothing changes for users until the detector ships (#131).

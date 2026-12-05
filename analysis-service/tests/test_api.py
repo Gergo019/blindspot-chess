@@ -44,6 +44,24 @@ class TestRejectedGames:
         assert response.status_code == 503
 
 
+class TestSchema:
+    def test_findings_are_a_union_of_the_two_motifs_chosen_by_motif(self):
+        # ADR 0006: the facts depend on the motif, on both sides of the API.
+        schema = client.get("/openapi.json").json()
+        findings = schema["components"]["schemas"]["AnalyzeResponse"]["properties"]["findings"]["items"]
+        assert findings["discriminator"]["propertyName"] == "motif"
+        assert set(findings["discriminator"]["mapping"]) == {"HANGING_PIECE", "ALLOWED_KNIGHT_FORK"}
+        components = schema["components"]["schemas"]
+        fork = components["KnightForkFacts"]
+        assert set(fork["required"]) == {
+            "forkSquare", "knightFrom", "givesCheck", "targets", "captured", "capturePly", "materialLost",
+            "forkType", "movedPiece", "movedFrom", "movedTo", "cause",
+        }
+        assert fork["properties"]["targets"]["minItems"] == 2
+        hanging = components["HangingPieceFacts"]
+        assert "consequenceOfPly" not in hanging["required"]
+
+
 @pytest.mark.engine
 class TestGamesThatEndByTheRules:
     def test_a_game_that_plays_on_after_a_fivefold_repetition_is_analysed_up_to_it(self):

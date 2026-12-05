@@ -11,7 +11,7 @@ import chess
 import pytest
 
 from app.classify import Classification
-from app.detectors import hanging_piece
+from app.detectors import hanging_piece, window
 from app.detectors.hanging_piece import (
     DETECTOR_VERSION,
     detect,
@@ -188,10 +188,11 @@ class TestWindow:
     def test_the_extension_stops_at_the_cap_and_a_capture_there_means_no_finding(self, monkeypatch):
         # The cap is 8 plies; lower it to keep the line short. At 6 plies the window ends on Rxd5, a
         # capture, so the exchange is unfinished: no finding. At 7 it ends on the quiet Kf2.
-        assert hanging_piece.MAX_WINDOW_PLIES == 8
-        monkeypatch.setattr(hanging_piece, "MAX_WINDOW_PLIES", 6)
+        # The window code is shared with the knight-fork detector since ADR 0006 (app/detectors/window.py).
+        assert hanging_piece.MAX_WINDOW_PLIES == window.MAX_WINDOW_PLIES == 8
+        monkeypatch.setattr(window, "MAX_WINDOW_PLIES", 6)
         assert run(*LONG_EXCHANGE, MISTAKE, LONG_EXCHANGE_PV, best=LONG_EXCHANGE_BEST) is None
-        monkeypatch.setattr(hanging_piece, "MAX_WINDOW_PLIES", 7)
+        monkeypatch.setattr(window, "MAX_WINDOW_PLIES", 7)
         assert run(*LONG_EXCHANGE, MISTAKE, LONG_EXCHANGE_PV, best=LONG_EXCHANGE_BEST) is not None
 
     def test_a_check_in_the_best_line_lengthens_both_windows(self):

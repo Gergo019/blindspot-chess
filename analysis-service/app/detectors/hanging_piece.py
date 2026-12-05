@@ -45,23 +45,24 @@ from dataclasses import dataclass
 import chess
 
 from app.classify import Classification
+from app.detectors.window import (  # noqa: F401  (re-exported: the tests and the docs refer to them here)
+    BASE_WINDOW_PLIES,
+    CAPTURABLE,
+    MAX_WINDOW_PLIES,
+    MIN_MATERIAL_LOSS,
+    PIECE_VALUES,
+    captured_value,
+    captures_a_piece,
+    cut,
+    is_mate_against,
+    material_balance,
+    replay,
+    window_length,
+)
 from app.models import Score
 
 DETECTOR_VERSION = "hanging-0.4"
 MOTIF = "HANGING_PIECE"
-BASE_WINDOW_PLIES = 4
-MAX_WINDOW_PLIES = 8
-MIN_MATERIAL_LOSS = 2
-
-PIECE_VALUES = {
-    chess.PAWN: 1,
-    chess.KNIGHT: 3,
-    chess.BISHOP: 3,
-    chess.ROOK: 5,
-    chess.QUEEN: 9,
-    chess.KING: 0,
-}
-CAPTURABLE = (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
 FLAGGED = (Classification.MISTAKE, Classification.BLUNDER)
 
 
@@ -83,81 +84,6 @@ class HangingPieceFinding:
         return " ".join(move.uci() for move in self.evidence_line)
 
 
-def material_balance(board: chess.Board, color: chess.Color) -> int:
-    """Material of ``color`` minus the opponent's, kings counted as 0."""
-    balance = 0
-    for piece in board.piece_map().values():
-        value = PIECE_VALUES[piece.piece_type]
-        balance += value if piece.color == color else -value
-    return balance
-
-
-def is_mate_against(score: Score | None, user: chess.Color) -> bool:
-    """True if ``score`` (White's point of view, position after M) is a forced mate against the user.
-
-    After M the opponent is to move, so ``mate == 0`` (side to move is mated)
-    would be the user mating, never a mate against them.
-    """
-    if score is None or score.mate is None or score.mate == 0:
-        return False
-    return score.mate < 0 if user == chess.WHITE else score.mate > 0
-
-
-@dataclass(frozen=True)
-class _Window:
-    """A line cut to the window: the position at its end and whether it stops mid-sequence."""
-
-    board: chess.Board
-    plies: tuple[chess.Move, ...]
-    unfinished: bool  # the last ply is forcing (capture, check or check reply): the sequence goes on
-    mated: bool  # a checkmate occurred inside the window
-
-
-def _replay(start: chess.Board, line: list[chess.Move], what: str) -> list[tuple[bool, chess.Board]]:
-    """Plays ``line`` from ``start``; for each ply, whether it was forcing, and the board after it.
-
-    Forcing: a capture, a check, or the reply to a check. A check and its
-    reply are one unit, and what the check set up (often a recapture) comes
-    after the reply, so the window must not stop there.
-    """
-    board = start.copy(stack=False)
-    plies = []
-    for move in line:
-        if move not in board.legal_moves:
-            raise ValueError(f"{what} move {move.uci()} is not legal in {board.fen()}")
-        forcing = board.is_capture(move) or board.gives_check(move) or board.is_check()
-        board.push(move)
-        plies.append((forcing, board.copy(stack=False)))
-    return plies
-
-
-def _window_length(*lines: list[tuple[bool, chess.Board]]) -> int:
-    """At least BASE_WINDOW_PLIES; one more while the last ply of either line was forcing; capped."""
-    length = BASE_WINDOW_PLIES
-    while length < MAX_WINDOW_PLIES and any(
-        len(line) >= length and line[length - 1][0] for line in lines
-    ):
-        length += 1
-    return length
-
-
-def _cut(start: chess.Board, line: list[chess.Move], replayed, length: int) -> _Window:
-    plies = replayed[:length]
-    if not plies:
-        return _Window(start, (), False, False)
-    forcing, end = plies[-1]
-    # A finished game (checkmate, stalemate) is not an unfinished exchange.
-    unfinished = forcing and not end.is_game_over(claim_draw=False)
-    mated = any(board.is_checkmate() for _, board in plies)
-    return _Window(end, tuple(line[:length]), unfinished, mated)
-
-
-def _captured_value(board: chess.Board, move: chess.Move) -> int:
-    if board.is_en_passant(move):
-        return PIECE_VALUES[chess.PAWN]
-    return PIECE_VALUES[board.piece_type_at(move.to_square)]
-
-
 def _exchange_on_the_square(
     board: chess.Board,
     move: chess.Move,
@@ -174,8 +100,8 @@ def _exchange_on_the_square(
     """
     user = board.turn
     played = [move, *principal_variation]
-    plies = _replay(board, played, "Played-line")
-    window = _cut(board, played, plies, _window_length(plies))
+    plies = replay(board, played, "Played-line")
+    window = cut(board, played, plies, window_length(plies))
     if window.mated or window.unfinished:
         return None
 
@@ -183,7 +109,7 @@ def _exchange_on_the_square(
     net = 0
     for ply in window.plies:
         if line.is_capture(ply) and ply.to_square == move.to_square:
-            value = _captured_value(line, ply)
+            value = captured_value(line, ply)
             net += value if line.turn == user else -value
         line.push(ply)
     material_lost = -net
@@ -232,26 +158,20 @@ def detect(
         return None
 
     first = principal_variation[0]
-    target = after.piece_at(first.to_square)
-    if (
-        first not in after.legal_moves
-        or not after.is_capture(first)
-        or target is None
-        or target.color != user
-        or target.piece_type not in CAPTURABLE
-    ):
+    if first not in after.legal_moves or not captures_a_piece(after, first, user):
         return None
+    target = after.piece_at(first.to_square)
     capturer = after.piece_at(first.from_square)
     if board.is_capture(move) and first.to_square == move.to_square:
         return _exchange_on_the_square(board, move, principal_variation, target, capturer, moved)
 
     played = [move, *principal_variation]
     best = list(best_line)
-    played_plies = _replay(board, played, "Played-line")
-    best_plies = _replay(board, best, "Best-line")
-    length = _window_length(played_plies, best_plies)
-    played_window = _cut(board, played, played_plies, length)
-    best_window = _cut(board, best, best_plies, length)
+    played_plies = replay(board, played, "Played-line")
+    best_plies = replay(board, best, "Best-line")
+    length = window_length(played_plies, best_plies)
+    played_window = cut(board, played, played_plies, length)
+    best_window = cut(board, best, best_plies, length)
 
     if played_window.mated:
         return None

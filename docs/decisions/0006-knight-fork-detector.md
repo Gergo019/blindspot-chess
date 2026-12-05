@@ -102,7 +102,7 @@ This section is the design only; the implementation is #26.
 
 **Backend API client (`AnalyzeApi`):**
 - **Today:** `FindingDto.facts` is one record. Its Javadoc still says "detector hanging-0.2", which is stale.
-- **Change:** it becomes a sealed interface with one record per motif, chosen by the finding's `motif` (Jackson's external type id).
+- **Change:** it becomes a sealed interface with one record per motif, chosen by the finding's `motif`. As built in slice A (#129), the facts are typed by motif in `AnalysisService.store`, strict on write and lenient on read, not through Jackson's external type id in the HTTP client.
 - **Validation:** a fork finding with missing or mistyped facts then fails the mapping, which is already an `INVALID_RESPONSE` in `AnalysisService.store` ([ADR 0005](0005-failure-handling-in-background-analysis.md)).
 
 **Backend storage:**
