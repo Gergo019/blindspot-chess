@@ -4,6 +4,39 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: The findings screen shows knight-fork findings (#130, PR #134)
+
+**Goal:** slice B of the knight fork (#26). The findings screen shows `ALLOWED_KNIGHT_FORK` findings as the backend returns them since #133. Nothing changes for users until the detector ships (#131).
+
+**Changes:**
+- **`api/types.ts`:**
+  - the finding types are unions on `motif`;
+  - `HangingPieceFacts` gains the optional `consequenceOfPly`;
+  - `KnightForkFacts` has the backend's keys and types.
+- **`findings/factRenderers.ts`:** one renderer map per motif, and `renderFacts` reads the facts by motif.
+- **`findings/boardView.ts`:** rings the targets at the forking move, and says them in the caption.
+- **`FindingList`:** a row text for forks.
+- **Fixtures:** F2 of ADR 0006 as the mock fork finding.
+
+**Decisions:**
+- **No new mark kind.** The fork's squares are evidence rings, and your move stays orange. ADR 0007 is unchanged.
+- **Targets ringed at the forking move too, not only before the move.** Without it, stepping to Ne2+ would show only the knight's square. The caption names the targets, so the rings never rely on colour alone. The extra marks live in `buildView`, for fork findings only; `lineView` (shared with the lesson review) is unchanged.
+- **Plain texts that say only what the facts say (ADR 0003).**
+  - `cause` is worded from its definition in ADR 0006, and `OTHER` shows nothing.
+  - "(defended)" and "(undefended)" are never said of the king.
+- **Types checked against the backend's OpenAPI output,** read from a running backend: `Facts` is a `oneOf` of the two records, with the keys of ADR 0006's table. The OpenAPI types `forkType` and `cause` as plain strings; the frontend types them as the ADR's values.
+
+**Verification:**
+- **Pinned Node image:** lint, Prettier, typecheck, 212 tests and the build pass.
+- **Hanging-piece tests:** they pass with their assertions unchanged. Only the renderer test's calls follow the new per-motif API.
+- **Visual check:** a fork finding on the dev server with mocked routes, in both themes, at three steps.
+
+**Open points / risks:**
+- The OpenAPI enums for `forkType` and `cause` could be added to the backend's read records later, if a client generator ever needs them.
+- Fork findings reach users with #131 and #132.
+
+**Links:** #26, #130, #133, ADR 0006, ADR 0007, PR #134.
+
 ## 2026-12-05: The backend accepts, stores and reads knight-fork findings (#129, PR #133)
 
 **Goal:** slice A of the knight fork (#26). The backend handles `ALLOWED_KNIGHT_FORK` findings with their own typed facts (ADR 0006, "What changes where") before the analysis service produces any. Nothing changes for users.
