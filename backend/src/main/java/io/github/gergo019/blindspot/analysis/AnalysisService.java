@@ -18,6 +18,7 @@ import io.github.gergo019.blindspot.analysis.AnalysisFailedException.Kind;
 import io.github.gergo019.blindspot.analysis.AnalyzeApi.AnalyzeRequest;
 import io.github.gergo019.blindspot.analysis.AnalyzeApi.AnalyzeResponse;
 import io.github.gergo019.blindspot.analysis.AnalyzeApi.FindingDto;
+import io.github.gergo019.blindspot.analysis.AnalyzeApi.FindingFacts;
 import io.github.gergo019.blindspot.analysis.AnalyzeApi.MoveDto;
 import io.github.gergo019.blindspot.analysis.AnalyzeApi.ScoreDto;
 import io.github.gergo019.blindspot.analysis.MoveEvaluation.EngineRun;
@@ -174,8 +175,12 @@ public class AnalysisService {
                             finding.motif(), finding.ply());
                     continue;
                 }
-                found.add(new MistakeFinding(evaluation, Motif.valueOf(finding.motif()), finding.evidenceLineUci(),
-                        finding.detectorVersion(), json.writeValueAsString(finding.facts())));
+                // The facts are typed by the motif (ADR 0006): an unknown motif, the facts of another
+                // motif, or a missing or mistyped fact fails here, before anything is written.
+                Motif motif = Motif.valueOf(finding.motif());
+                FindingFacts facts = FindingFacts.read(motif, finding.facts(), json);
+                found.add(new MistakeFinding(evaluation, motif, finding.evidenceLineUci(), finding.detectorVersion(),
+                        json.writeValueAsString(facts)));
             }
         } catch (RuntimeException e) {
             throw unstorable(gameId, e);

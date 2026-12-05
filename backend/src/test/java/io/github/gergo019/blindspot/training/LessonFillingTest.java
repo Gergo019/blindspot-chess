@@ -8,7 +8,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.gergo019.blindspot.analysis.api.FindingResponses.Facts;
+import io.github.gergo019.blindspot.analysis.api.FindingResponses.HangingPieceFacts;
 import io.github.gergo019.blindspot.training.LessonFilling.Fillable;
 import io.github.gergo019.blindspot.training.LessonFilling.NeedsPositions;
 import io.github.gergo019.blindspot.training.LessonFilling.Outcome;
@@ -73,13 +73,25 @@ class LessonFillingTest {
 
     @Test
     void positionFactsFromTheFindingsReadModel() {
-        Position direct = Position.of(1, new Facts("rook", "b6", "knight", 4, "rook", "b8", "b6"));
-        Position discovered = Position.of(2, new Facts("knight", "d4", "knight", 2, "queen", "d1", "e2"));
-        Position unknown = Position.of(3, new Facts(null, null, null, null, null, null, null));
+        Position direct = Position.of(1, new HangingPieceFacts("rook", "b6", "knight", 4, "rook", "b8", "b6", null));
+        Position discovered = Position.of(2,
+                new HangingPieceFacts("knight", "d4", "knight", 2, "queen", "d1", "e2", null));
+        Position unknown = Position.of(3, new HangingPieceFacts(null, null, null, null, null, null, null, null));
 
         assertThat(direct).isEqualTo(new Position(1, 4, false));
         assertThat(discovered).isEqualTo(new Position(2, 2, true));
         assertThat(unknown).isEqualTo(new Position(3, 0, false));
+    }
+
+    @Test
+    void aHangingPieceThatFollowsFromAKnightForkIsNoLessonPosition() {
+        // ADR 0006, decision (c): its lesson is the knight fork's, as it is left out of the pattern counts too.
+        assertThat(LessonFilling.isLessonPosition(
+                new HangingPieceFacts("queen", "c3", "knight", 4, "rook", "a1", "b1", 14))).isFalse();
+        assertThat(LessonFilling.isLessonPosition(
+                new HangingPieceFacts("queen", "c3", "knight", 4, "rook", "a1", "b1", null))).isTrue();
+        assertThat(LessonFilling.isLessonPosition(
+                new HangingPieceFacts(null, null, null, null, null, null, null, null))).isTrue();
     }
 
     // ---- filling ----

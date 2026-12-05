@@ -110,13 +110,15 @@ class AnalysisClientTest {
         assertThat(finding.motif()).isEqualTo("HANGING_PIECE");
         assertThat(finding.evidenceLineUci()).isEqualTo("e5d4 c2c3");
         assertThat(finding.detectorVersion()).isEqualTo("hanging-0.2");
-        assertThat(finding.facts().piece()).isEqualTo("knight");
-        assertThat(finding.facts().square()).isEqualTo("d4");
-        assertThat(finding.facts().capturedBy()).isEqualTo("pawn");
-        assertThat(finding.facts().materialLost()).isEqualTo(3);
-        assertThat(finding.facts().movedPiece()).isEqualTo("knight");
-        assertThat(finding.facts().movedFrom()).isEqualTo("f3");
-        assertThat(finding.facts().movedTo()).isEqualTo("d4");
+        // The facts stay raw JSON until the store reads them by motif (ADR 0006).
+        var facts = finding.facts();
+        assertThat(facts.get("piece").asString()).isEqualTo("knight");
+        assertThat(facts.get("square").asString()).isEqualTo("d4");
+        assertThat(facts.get("capturedBy").asString()).isEqualTo("pawn");
+        assertThat(facts.get("materialLost").asInt()).isEqualTo(3);
+        assertThat(facts.get("movedPiece").asString()).isEqualTo("knight");
+        assertThat(facts.get("movedFrom").asString()).isEqualTo("f3");
+        assertThat(facts.get("movedTo").asString()).isEqualTo("d4");
     }
 
     @Test

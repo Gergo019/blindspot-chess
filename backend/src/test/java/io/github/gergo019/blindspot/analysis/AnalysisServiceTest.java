@@ -21,9 +21,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -256,6 +260,112 @@ class AnalysisServiceTest {
         assertThat(finding.getDetectorVersion()).isEqualTo("hanging-0.2");
         assertThat(finding.getFacts())
                 .contains("\"movedPiece\":\"knight\"")
-                .contains("\"materialLost\":3");
+                .contains("\"materialLost\":3")
+                .doesNotContain("consequenceOfPly");
+    }
+
+    // ---- facts per motif (ADR 0006) ----
+
+    static final String HANGING_FACTS = """
+            { "piece": "knight", "square": "d4", "capturedBy": "pawn", "materialLost": 3,
+              "movedPiece": "knight", "movedFrom": "f3", "movedTo": "d4" }""";
+
+    /** F2 of ADR 0006: Qc3 walks into Ne2+, which forks the king and the queen. */
+    static final String FORK_FACTS = """
+            { "forkSquare": "e2", "knightFrom": "d4", "givesCheck": true,
+              "targets": [ { "piece": "king", "square": "g1", "defended": false },
+                           { "piece": "queen", "square": "c3", "defended": true } ],
+              "captured": { "piece": "queen", "square": "c3" }, "capturePly": 3, "materialLost": 7,
+              "forkType": "ROYAL", "movedPiece": "queen", "movedFrom": "b3", "movedTo": "c3",
+              "cause": "WALKED_INTO" }""";
+
+    /** {@link AnalysisClientTest#RESPONSE} with its one finding replaced by one of {@code motif} with {@code facts}. */
+    static String responseWith(String motif, String facts) {
+        String moves = AnalysisClientTest.RESPONSE.substring(0, AnalysisClientTest.RESPONSE.indexOf("\"findings\""));
+        return moves + """
+                "findings": [ { "ply": 3, "motif": "%s", "evidenceLineUci": "e5d4 c2c3",
+                                "detectorVersion": "test-0.1", "facts": %s } ]
+                }
+                """.formatted(motif, facts);
+    }
+
+    private MistakeFinding storedFinding(String motif, String facts) {
+        server.expect(requestTo(URL)).andRespond(withSuccess(responseWith(motif, facts), MediaType.APPLICATION_JSON));
+
+        assertThat(service.analyzeGame(GAME_ID)).isEqualTo(Outcome.DONE);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<MistakeFinding>> stored = ArgumentCaptor.forClass(List.class);
+        verify(findings).saveAll(stored.capture());
+        assertThat(stored.getValue()).hasSize(1);
+        return stored.getValue().get(0);
+    }
+
+    @Test
+    void aKnightForkFindingIsStoredWithItsFacts() throws Exception {
+        MistakeFinding finding = storedFinding("ALLOWED_KNIGHT_FORK", FORK_FACTS);
+
+        assertThat(finding.getMotif()).isEqualTo(Motif.ALLOWED_KNIGHT_FORK);
+        JsonMapper json = JsonMapper.builder().build();
+        assertThat(json.readTree(finding.getFacts())).isEqualTo(json.readTree(FORK_FACTS));
+    }
+
+    @Test
+    void aHangingPieceFindingIsStoredWithExactlyItsFacts() throws Exception {
+        JsonMapper json = JsonMapper.builder().build();
+        assertThat(json.readTree(storedFinding("HANGING_PIECE", HANGING_FACTS).getFacts()))
+                .isEqualTo(json.readTree(HANGING_FACTS));
+    }
+
+    @Test
+    void aConsequenceOfAForkIsStoredWithItsPly() throws Exception {
+        String facts = HANGING_FACTS.replace("\"movedTo\": \"d4\"", "\"movedTo\": \"d4\", \"consequenceOfPly\": 1");
+        JsonMapper json = JsonMapper.builder().build();
+        assertThat(json.readTree(storedFinding("HANGING_PIECE", facts).getFacts()).get("consequenceOfPly").asInt())
+                .isEqualTo(1);
+    }
+
+    /**
+     * Each is a contract mismatch with the analysis service (ADR 0005): nothing is stored, an attempt is
+     * counted, and the game goes back to PENDING for its one retry.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unstorableFindings")
+    void unstorableFactsAreAnInvalidResponseAndNothingIsStored(String why, String motif, String facts) {
+        server.expect(requestTo(URL)).andRespond(withSuccess(responseWith(motif, facts), MediaType.APPLICATION_JSON));
+
+        assertThat(service.analyzeGame(GAME_ID)).isEqualTo(Outcome.INVALID_RESPONSE_RETRY);
+        assertThat(game.getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(game.getAnalysisAttempts()).isEqualTo(1);
+        verify(evaluations, never()).saveAll(anyList());
+        verify(findings, never()).saveAll(anyList());
+    }
+
+    static Stream<Arguments> unstorableFindings() {
+        return Stream.of(
+                Arguments.of("unknown motif", "PAWN_STORM", HANGING_FACTS),
+                Arguments.of("fork finding with hanging-piece facts",
+                        "ALLOWED_KNIGHT_FORK", HANGING_FACTS),
+                Arguments.of("hanging-piece finding with fork facts",
+                        "HANGING_PIECE", FORK_FACTS),
+                Arguments.of("missing fork fact",
+                        "ALLOWED_KNIGHT_FORK", FORK_FACTS.replace("\"forkSquare\": \"e2\", ", "")),
+                Arguments.of("missing hanging-piece fact",
+                        "HANGING_PIECE", HANGING_FACTS.replace("\"piece\": \"knight\", ", "")),
+                Arguments.of("missing target square",
+                        "ALLOWED_KNIGHT_FORK", FORK_FACTS.replace("\"square\": \"g1\", ", "")),
+                Arguments.of("one target only", "ALLOWED_KNIGHT_FORK",
+                        FORK_FACTS.replace("{ \"piece\": \"king\", \"square\": \"g1\", \"defended\": false },", "")),
+                Arguments.of("mistyped boolean",
+                        "ALLOWED_KNIGHT_FORK", FORK_FACTS.replace("\"givesCheck\": true", "\"givesCheck\": \"yes\"")),
+                Arguments.of("unknown fork type",
+                        "ALLOWED_KNIGHT_FORK", FORK_FACTS.replace("\"ROYAL\"", "\"QUEENLY\"")),
+                Arguments.of("captured not an object",
+                        "ALLOWED_KNIGHT_FORK", FORK_FACTS.replace("\"captured\": { \"piece\": \"queen\", \"square\": \"c3\" }",
+                                "\"captured\": \"c3\"")),
+                Arguments.of("mistyped number",
+                        "HANGING_PIECE", HANGING_FACTS.replace("\"materialLost\": 3", "\"materialLost\": \"three\"")),
+                Arguments.of("facts not an object", "HANGING_PIECE", "\"knight\""),
+                Arguments.of("no facts", "HANGING_PIECE", "null"));
     }
 }
