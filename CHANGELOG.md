@@ -4,9 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+The learning journey and the second motif: lessons of "Find a safe move" puzzles made from your own hanging pieces, with a mastery check, and allowed knight forks in the findings and the blind-spot report.
+
 ### Added
 
-- The second motif, the allowed knight fork (detector `knight-fork-0.1`, ADR 0006, #26): a mistake or blunder that lets an opponent knight attack two targets (the king, a queen or rook, or a minor piece that cannot be taken back) and win one of them.
+- The second motif, the allowed knight fork (detector `knight-fork-0.1`, [ADR 0006](docs/decisions/0006-knight-fork-detector.md) from #120, #26): a mistake or blunder that lets an opponent knight attack two targets (the king, a queen or rook, or a minor piece that cannot be taken back) and win one of them.
   - **Findings screen:** fork findings show their facts in words and ring the knight's squares and the targets on the board (#130).
   - **Blind-spot report:** the knight fork is counted by the same rule as hanging pieces, 3 of the last 20 rapid games, once per game (#132). A hanging piece that only follows from a fork the user allowed one move earlier counts for the fork, not twice (#129, #131).
   - **Demo:** one demo game without a finding is replaced by a real January 2013 game with a knight fork (`016gelpz`, 12. Be2?? Nxc2+), still 20 games (#132).
@@ -27,8 +31,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Navigation:** Findings, Games, Journey; the disabled "Drills" item is gone.
   - **The map:** the lessons are a path of buttons, each with its state in words ("4 of 5 positions solved first try", "Mastered", "2 more positions needed", the retry hint), with the recommended one marked. The unit card comes from the blind-spot report.
   - **Preview:** the board shows the recommended lesson's next position once it is started. The map never starts a lesson.
-  - **Lesson route:** `/journey/lessons/:unit/:number` shows a placeholder until the lesson screen (#96). The client and types for the lesson endpoints are in place for it.
-- Frontend: `PuzzleBoard` (#94), the interactive board for lesson puzzles (ADR 0007, amendment of 2026-11-21). It has the look of `EvidenceBoard`, and the player moves by dragging, by clicking the piece and then the target square, or by typing SAN or UCI. A promotion offers a labelled choice. chess.js refuses illegal moves at once, and correctness is left to the server. Each result is announced, and after the answer the game's move and the evidence line are shown as on the findings screen. There is no screen yet.
+- Frontend: `PuzzleBoard` (#94), the interactive board for lesson puzzles (ADR 0007, amendment of 2026-11-21). It has the look of `EvidenceBoard`, and the player moves by dragging, by clicking the piece and then the target square, or by typing SAN or UCI. A promotion offers a labelled choice. chess.js refuses illegal moves at once, and correctness is left to the server. Each result is announced, and after the answer the game's move and the evidence line are shown as on the findings screen. The lesson screen (#96) uses it.
 - The learning journey's backend, slice 1 (Hanging Pieces, ADR 0008 and its amendments):
   - **Lesson model** (#88, migrations `V6` and `V7`): lesson assignments, lesson items (a drill in one lesson only), and lesson attempts on `drill_attempts`, with one attempt per check puzzle held by the database. The curriculum is in code (`journey-1`, lessons `hanging-piece/1` to `/5`).
   - **Lesson service** (#89): starting a lesson or a retry of its check, answers through the stored verdicts and SM-2, and derived states. A check puzzle deleted by a re-analysis voids its check. Cucumber features in `lesson_mastery.feature`.
@@ -60,7 +63,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - lessons fill up from findings, and the map says how many positions are missing;
   - "Find a safe move" comes first, "See the capture" second;
   - answers are checked in the backend against stored verdicts for every legal move;
-  - mastery takes 2 check puzzles, both right first try, and a failed check can be retried right away;
+  - mastery takes 2 check puzzles, both right first try, and a failed check can be retried right away, but only on 2 unused positions (amendment of 2026-11-27);
   - all lessons are open, with a recommended order (soft locking).
 
 ### Changed
@@ -69,9 +72,15 @@ All notable changes to this project are documented here. The format follows [Kee
   - the "Drills" navigation item becomes "Journey";
   - a `PuzzleBoard` (drag, click-click, a typed move, a promotion choice) joins the read-only `EvidenceBoard`;
   - "no gamification" is spelled out for the map: progress as evidence, no points, streaks, badges or locks.
+- Dependabot waits 14 days before proposing a new version (7 for Docker base images), except for security updates (#110).
+
+### Security
+
+- `SECURITY.md` names the journey's two write endpoints (`POST /api/lessons/...`), the first that change data without sign-in (#115, #60).
 
 ### Fixed
 
+- A flaky focus test of the lesson screen (#116): the tests asserted the focus before React's effect had moved it, so they now wait for it. The screen itself was right.
 - A flaky end-to-end test (#104). The cause was the test helper `pieceOn`, not the board.
   - **The race:** the helper read a square in two calls, and when the board's animation removed the piece between them, it waited for an element that never came back.
   - **The fix:** it now reads the square in one call that does not wait.
@@ -162,6 +171,7 @@ Phase 1: import, analysis, hanging-piece detection and demo data. No user interf
 - Analysis-service CI job ran leftover host steps with an unpinned Ubuntu Stockfish after a merge; it now only builds and tests the image
 - Stray `FROM python:3.15-slim` line at the top of the analysis-service Dockerfile
 
-[Unreleased]: https://github.com/Gergo019/blindspot-chess/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Gergo019/blindspot-chess/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Gergo019/blindspot-chess/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Gergo019/blindspot-chess/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gergo019/blindspot-chess/releases/tag/v0.1.0

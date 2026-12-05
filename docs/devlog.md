@@ -4,6 +4,51 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-06: Release v0.3.0 prepared (PR #137)
+
+**Goal:** prepare v0.3.0, the learning journey (slice 1, Hanging Pieces) and the knight fork, the same way as v0.2.0 (#69). Gergo tags and publishes after the merge.
+
+**Changes:**
+- **CHANGELOG:** `Unreleased` moved to `[0.3.0] - 2026-12-06`, with a summary line, an empty `Unreleased` on top, and the compare links.
+- **README:**
+  - v0.3.0 is the latest release, and every "on `main`, not yet released" line names v0.3.0;
+  - the puzzle-preparation time is corrected after the fresh-clone check.
+- **No version bumps:** v0.2.0 bumped none.
+- **THIRD_PARTY_NOTICES.md:** checked, unchanged.
+
+**Decisions:**
+- **CHANGELOG lines fixed against `main`:**
+  - the lesson route no longer shows a placeholder (#96 replaced it);
+  - `PuzzleBoard` has a screen now;
+  - a failed check is retried only on 2 unused positions (ADR 0008, amendment of 2026-11-27), not simply "right away".
+- **Missing CHANGELOG lines added:**
+  - ADR 0006 (#120);
+  - the Dependabot cooldown (#110), as v0.2.0 listed Dependabot changes;
+  - `SECURITY.md` naming the write endpoints (#115);
+  - the flaky focus test (#116).
+- **Release date:** 2026-12-06, the day of preparation. If the PR merges later, the date in the CHANGELOG heading moves with it.
+- **The README screenshot is kept.** It is accurate for the hanging-piece row but older than the knight fork, whose row it does not show. There is still no repeatable way to make screenshots (#106), so a new one waits for that.
+
+**Verification:** a fresh clone of the release branch in an empty directory, following only the README (`cp .env.example .env`, `docker compose up --build`), with its own Compose project (`-p blindspot-fresh`) and volumes, because the Compose file names the project `blindspot`.
+- **Build:** 15 s. Docker reused cached layers from earlier builds on this machine, so this is not a cold build.
+- **Analysis:** all 20 demo games after 242 s. The README says 4 to 8 minutes.
+- **Drills:** lesson 1's drills after 262 s, 20 s later. The README said "a few more minutes", now "usually within a minute".
+- **Checked with a Playwright script (not committed):**
+  - the blind-spot card shows the hanging piece in 5 of 20 (a pattern) and the knight fork in 1 of 20 (below the threshold);
+  - the list has 6 findings;
+  - the fork of `016gelpz` shows its facts in words;
+  - the map recommends lesson 1, and lessons 2 to 5 say how many positions they need;
+  - lesson 1 started, and one practice answer (the engine's move) was "Correct";
+  - no console errors.
+
+  Two of the script's own text checks failed: the verdict heading carries a ✓ icon, and the count sits in its own element. The app showed both correctly, and the API confirmed 6 findings.
+- **Cleanup:** the stack was taken down with its volume, and the clone deleted. The local `blindspot` project was not touched.
+- **CI:** passes on the PR; see the PR.
+
+**Open points / risks:** after the merge, Gergo creates the annotated tag `v0.3.0` on the merge commit and the GitHub Release, as for v0.2.0.
+
+**Links:** PR #137, #69 (v0.2.0).
+
 ## 2026-12-05: The knight-fork motif is enabled, with a real fork in the demo (#132, PR #136)
 
 **Goal:** slice D, the last of the knight fork (#26). The blind-spot report counts knight forks, and the demo shows one. Before this, new games already got fork findings (#131) and the screen showed them (#130), but the report left the motif out (`hasDetector = false`), and none of the 20 demo games had a fork.
