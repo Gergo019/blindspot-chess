@@ -4,6 +4,51 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-05: ADR 0006, the knight-fork detector (#26, PR #120)
+
+**Goal:** record the `knight-fork-0.1` spec of #26 as ADR 0006, checked against the code and ADR 0004 as they are now. The spec comes from the 2026-11-14 review, before `hanging-0.3` and `hanging-0.4` (#31). Docs only; #26 stays open for the implementation.
+
+**Changes:**
+- **`docs/decisions/0006-knight-fork-detector.md`:** contains
+  - the scope decisions: its own motif, known misses stay misses, unit later;
+  - rules 1 to 6, the typed facts and the evidence line;
+  - where each double-counting rule lives;
+  - "What changes where" (design only);
+  - a "Verification" section;
+  - Gergo's decisions on the draft's open questions;
+  - proposed changes to #26's acceptance criteria.
+
+**Decisions:**
+- **Rule 5 uses the `hanging-0.4` window,** with one deliberate deviation: the window always reaches the knight's capture. Without that, F1's window stops at Rac8 and measures 0. Rejected: the spec's capture-only extension, which `hanging-0.3` replaced.
+- **`consequenceOfPly` goes in `analyze_game`,** the only place that sees a game's findings in order. It applies only if the fork was played in the game and the hanging piece is one of its targets.
+- **Consequences stay out of the counts:** the exclusion from pattern counts goes in the backend's count query.
+- **The repeated-fork rule is dropped from `knight-fork-0.1`** (Gergo). Two identical forks on consecutive user moves are two findings. The rule never changes the per-game pattern counts, and rule 1 makes the case rare; it can come back if real data shows it matters.
+- **The open questions, decided by Gergo:**
+  - `cause` is one value, `WALKED_INTO` first;
+  - `consequenceOfPly` keeps a hanging finding at `hanging-0.4`;
+  - consequence findings stay out of hanging-piece lessons;
+  - fork drills are prepared as findings arrive (no backfill later). A drill whose motif has no unit is never offered, in a lesson or in the future SM-2 review queue screen, which is now a requirement for that screen.
+- **Status accepted,** since no question is left open.
+
+**Verification:**
+- **Legality:** every FEN is legal and every line legal (python-chess).
+- **Engine:** F1 to F7, N4, N8 and N10 run through the service's own `Engine` and `classify` (Stockfish 19, depth 16, 1 thread, 64 MB). Results are identical on amd64 and arm64.
+- **Agreement:** all engine rows are BLUNDERs with the issue's PVs.
+- **Losses that disagree with the issue:** F2 and F4 measure 7 (the issue says 6), and N4's hanging piece measures 12 (the issue says 11). Both are because of the best-line baseline.
+- **Hand-set rows:** legal, and their stated reasons hold.
+
+**Open points / risks:**
+- **Gergo updates #26** with the corrections:
+  - the window, the loss measure and the mate rule number;
+  - the losses;
+  - the repeated-fork rule, now dropped;
+  - the acceptance criteria (proposal at the end of the ADR).
+- **The future SM-2 review queue screen** must filter drills by motifs that have a unit.
+- **The scratch verification script was not committed.**
+- **CI:** this PR's Frontend job failed at first because main was red after #112 and #117. PR #121 fixed main; this branch was then updated against main.
+
+**Links:** #26, #31, #35, #41, ADR 0004, PR #120.
+
 ## 2026-12-05: Main's lint fixed after the merge order of #112 and #117 (PR #121)
 
 **Goal:** make main's CI green again. It failed on lint from #112 on, so every PR's Frontend job failed and the Compose and e2e jobs were skipped.
