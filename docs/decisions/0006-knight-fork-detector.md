@@ -1,7 +1,7 @@
 # 0006: Knight-fork detector
 
-- Status: proposed
-- Date: 2026-12-05
+- Status: accepted
+- Date: 2026-12-05 (the open questions of the draft were decided the same day, see [Decisions on the open questions](#decisions-on-the-open-questions))
 - Version described: `knight-fork-0.1`
 - Spec: [#26](https://github.com/Gergo019/blindspot-chess/issues/26), from the code review of 2026-11-14. That review predates `hanging-0.3` and `hanging-0.4` ([#31](https://github.com/Gergo019/blindspot-chess/issues/31)), so this ADR corrects the spec where it no longer matches [ADR 0004](0004-hanging-piece-detector.md) or the code (see [Corrections to the #26 spec](#corrections-to-the-26-spec)).
 
@@ -43,8 +43,8 @@ An `ALLOWED_KNIGHT_FORK` finding is reported for a user move M when **all** of t
 5. **Net material loss of at least 2, measured as in `hanging-0.4`**, with one change to the window:
    - **Same loss measure as ADR 0004.** The loss is measured against the best line, with the same piece values (P=1, N=B=3, R=5, Q=9) and the same played-line guard (rule 4 of ADR 0004: the played line itself loses at least 2).
    - **A window that still ends on a forcing ply gives no finding**, as in ADR 0004.
-   - **The change: a floor at the capture.** The window is at least 4 plies, and at least long enough to include the knight's capture (window ply = capture PV ply + 1). It is then extended one ply at a time while the last ply of either line was forcing (a capture, a check, or the reply to a check), up to 8.
-   - **Why the floor is needed.** Without it, F1's window stops at window ply 4 (Rac8, a quiet move), before Nxa1 at window ply 6, and measures a loss of 0. With it, the window runs to window ply 8 (Nxa1 and Rxa1 are captures, Qb4 is quiet) and measures 2.
+   - **The one deliberate deviation from `hanging-0.4`: the window always reaches the knight's capture.** The window is at least 4 plies, and at least long enough to include the knight's capture (window ply = capture PV ply + 1). It is then extended one ply at a time while the last ply of either line was forcing (a capture, a check, or the reply to a check), up to 8.
+   - **Why: F1.** With the `hanging-0.4` window alone, F1's window stops at window ply 4 (Rac8, a quiet move), before Nxa1 at window ply 6, and measures a loss of 0. With it, the window runs to window ply 8 (Nxa1 and Rxa1 are captures, Qb4 is quiet) and measures 2.
    - **Desperado gains reduce the loss automatically.** This covers the forked piece capturing something before it falls.
    - **The exchange-on-the-square case of ADR 0004 (rule 2) never applies here,** because p1 never captures a piece.
 6. **No forced mate against the user**, the same as rule 5 of ADR 0004: neither a checkmate inside the played window, nor an engine score after M that is a mate against the user.
@@ -56,7 +56,7 @@ Like `hanging_piece.py`, the detector is a pure function with the same inputs, a
 - the engine's PV and score after M;
 - the engine's PV before M (the best line).
 
-It reuses the hanging-piece window code (`_replay`, `_cut`, `material_balance`), with the capture floor added.
+It reuses the hanging-piece window code (`_replay`, `_cut`, `material_balance`), with the capture floor added (rule 5: the window always reaches the knight's capture).
 
 ### Facts
 
@@ -75,7 +75,7 @@ The facts are typed claims ([ADR 0003](0003-facts-first-explanations.md)), in th
 | `movedPiece`, `movedFrom`, `movedTo` | piece, square, square | the user's move M, as in ADR 0004 |
 | `cause` | `WALKED_INTO`, `REMOVED_GUARD`, `IGNORED_THREAT` or `OTHER` | Why M allowed the fork. The first value that holds is used, in this order: `WALKED_INTO` (the moved piece is a target), `REMOVED_GUARD` (the moved piece attacked s before M), `IGNORED_THREAT` (p1 would already have been a fork meeting rules 2 and 3 before M), `OTHER` |
 
-The order of the causes is an [open question](#open-questions-for-gergo). In F7 both `WALKED_INTO` and `REMOVED_GUARD` hold, because the queen guarded e2 and steps onto c3.
+`cause` is one value, and the order above decides when several hold ([decision (a)](#decisions-on-the-open-questions)). In F7 both `WALKED_INTO` and `REMOVED_GUARD` hold, because the queen guarded e2 and steps onto c3, so F7's cause is `WALKED_INTO`.
 
 Every finding records its `detectorVersion`, `knight-fork-0.1`.
 
@@ -86,7 +86,7 @@ Every finding records its `detectorVersion`, `knight-fork-0.1`.
 | **One finding per user move.** | Holds by construction | Rule 2 here and rule 2 of ADR 0004 are complements, so no extra code is needed. A test asserts it on N4 (hanging piece only) and F2 (knight fork only). The database's unique key (`move_evaluation_id`, `motif`) would allow two motifs on one move, so the guarantee lives in the detectors. |
 | **A hanging piece that follows from a fork is marked, and is not counted as a second blind spot.** | Analysis service, in `analyze_game` | That is the only place that sees a game's findings and moves in order. A `HANGING_PIECE` finding at user ply *k* + 2 gets the fact `consequenceOfPly: k` when all of these hold: there is a knight-fork finding at user ply *k*; the opponent actually played its p1 at ply *k* + 1; and the hanging finding's `piece` and `square` are one of that finding's `targets`. The spec did not require the fork to have been played in the game. Without that condition, any later hanging piece on a target's square would count as a consequence, even if the fork never happened. |
 | **Consequences are left out of the pattern counts.** | Backend, `MistakeFindingRepository.countGamesByMotif` | Its game count per motif would ignore findings whose facts carry `consequenceOfPly`, as a native query on the JSONB `facts` column. The query is JPQL today. The report counts distinct **games** per motif (README, "Report"), so this changes the count only when the consequence is the game's only `HANGING_PIECE` finding. |
-| **A fork repeated on the next user move is reported once.** | Analysis service, in `analyze_game` | It applies when a knight-fork finding at user ply *k* + 2 has the same `forkSquare` and the same target squares as one at ply *k*, and the opponent did not play the fork in between. Only the first is kept. The rule is cheap there, but it will rarely fire: when the fork was already on the board before *k* + 2, the evaluation before that move already counts it, so the move itself is seldom a `MISTAKE` or `BLUNDER` (rule 1). It also never changes the pattern counts, which count games, not findings. It only keeps the findings list and the drills from showing the same fork twice. |
+| **No rule for a fork repeated on the next user move.** | Nowhere in 0.1 | Two identical forks on consecutive user moves (the same `forkSquare` and targets, the fork not played in between) are **two findings**. The spec's rule to keep only the first is dropped from `knight-fork-0.1`, for two reasons. It never changes the pattern counts, which count games, not findings. And rule 1 makes the case rare: when the fork is already on the board before the second move, the evaluation before that move counts it, so the move is seldom a `MISTAKE` or `BLUNDER`. The rule can be added in a later version, in `analyze_game`, if real data shows it matters. |
 
 ### What changes where
 
@@ -97,8 +97,8 @@ This section is the design only; the implementation is #26.
   - `HANGING_PIECE` with `HangingPieceFacts`: today's `FindingFacts`, plus the optional `consequenceOfPly`;
   - `ALLOWED_KNIGHT_FORK` with `KnightForkFacts`: the table above.
 - **No change for existing hanging-piece findings:** the JSON of a hanging-piece finding stays the same, and `consequenceOfPly` is left out when it is not set.
-- **`analyze_game` runs both detectors** on each user move, then applies the two game-level rules above.
-- **`consequenceOfPly` doesn't change the hanging-piece detector's version.** It is set by the game-level rule, not by `hanging_piece.detect`, so `detectorVersion` stays `hanging-0.4` (see the open questions).
+- **`analyze_game` runs both detectors** on each user move, then applies the one game-level rule above (`consequenceOfPly`).
+- **`consequenceOfPly` doesn't change the hanging-piece detector's version.** It is set by the game-level rule, not by `hanging_piece.detect`, so `detectorVersion` stays `hanging-0.4` ([decision (b)](#decisions-on-the-open-questions)).
 
 **Backend API client (`AnalyzeApi`):**
 - **Today:** `FindingDto.facts` is one record. Its Javadoc still says "detector hanging-0.2", which is stale.
@@ -114,6 +114,7 @@ This section is the design only; the implementation is #26.
 - **`Facts` becomes a sealed interface:** `HangingPieceFacts | KnightForkFacts`, read by the finding's motif.
 - **The JSON keeps the same structure:** the response already carries `motif` next to `facts`.
 - **`LessonFilling` and `LessonService`** read only hanging-piece facts (`factsByFinding(UNIT.motif())`), so they take `HangingPieceFacts`.
+- **Lessons leave out consequence findings:** when hanging-piece lessons fill, findings with `consequenceOfPly` are left out ([decision (c)](#decisions-on-the-open-questions)).
 
 **Frontend (`api/types.ts`, `findings/labels.ts`, `findings/factRenderers.ts`):**
 - **Types:** `FindingSummary` and `FindingDetail` become unions on `motif`, each with its own facts type. `Motif` and the label already include the knight fork.
@@ -128,8 +129,10 @@ This section is the design only; the implementation is #26.
 - Counted in the backend, as today. The two changes are `hasDetector` and the consequence exclusion above. The threshold rule ([`PatternRule`](../../backend/src/main/java/io/github/gergo019/blindspot/analysis/PatternRule.java)) is unchanged.
 
 **Drills:**
-- **Fork findings would get verdicts before any fork lesson exists.** `DrillPreparationRepository` prepares a "Find a safe move" drill for every finding, whatever its motif, so the backend asks `POST /judge` for each fork finding too.
-- **Lessons stay hanging-piece only:** they fill only from their unit's motif, so fork drills stay unused until a fork unit exists.
+- **Fork drills are prepared as findings arrive** ([decision (d)](#decisions-on-the-open-questions)). `DrillPreparationRepository` prepares a "Find a safe move" drill for every finding, whatever its motif, so the backend asks `POST /judge` for each fork finding too. When the fork unit comes, its drills already exist, and no backfill is needed.
+- **A drill whose motif has no unit in the curriculum is never offered anywhere.**
+  - **Lessons:** they fill only from their unit's motif, so this already holds.
+  - **The SM-2 review queue screen (not built yet):** this is a requirement for it. It must show only drills whose motif has a unit in the curriculum, not every drill that has a review date.
 
 ### For the journey unit
 
@@ -144,7 +147,9 @@ The knight-fork unit will be an amendment of ADR 0008, and its design is not par
 - **Reproducible like a hanging piece.** Findings rest on the engine's classification, its PV and its best line, the same as a hanging piece, so a finding is reproducible with the same engine version and settings.
 - **A finding is a fork the engine actually plays out and wins material with**, measured against the engine's best line. A fork that is refuted (N6), abandoned (N1) or only a threat is not reported.
 - **Larger losses than the issue's.** `materialLost` can be larger than the piece the knight takes, for the same reason as in ADR 0004: it includes what the best move would have won (F2 and F4: 7, where the issue says 6).
-- **A different window from `hanging-0.4`.** The capture floor applies only to this detector, so the two windows differ when a fork is cashed at PV ply 5. The hanging-piece window does not change.
+- **A different window from `hanging-0.4`, on purpose.** The window always reaches the knight's capture (rule 5), because F1 is otherwise judged before the knight takes anything. This applies only to this detector, so the two windows differ when a fork is cashed at PV ply 5. The hanging-piece window does not change.
+- **Fork drills exist before they can be used.** They are prepared as findings arrive (decision (d)), and must never be offered until a unit for their motif is in the curriculum: not in a lesson, and not in the future SM-2 review queue screen. The review queue has to filter by motif for this; lessons already do.
+- **Repeated forks are counted as findings, not merged.** Two identical forks on consecutive user moves give two findings, and so two drills. The pattern report is not affected.
 - **Pattern counts.** A game with a knight fork and its consequence counts once for each motif only if it has another, independent hanging piece; otherwise it counts for the knight fork only.
 
 ## Known misses in 0.1
@@ -206,18 +211,27 @@ Additional checks on the F rows:
 | "No forced mate … the same as rule 4 of ADR 0004" | It is rule 5 of ADR 0004; rule 4 is the played-line guard | Rule 6 points to rule 5. |
 | Rule 4's "ply 3 or 5" and rule 5's "plies 1 to …" without saying which count | PV plies and window plies differ by one | [Plies](#plies) defines both. Rule 4 is in PV plies. |
 | `consequenceOfPly` for a hanging piece "on the user's next move whose captured piece was a recorded fork target" | Nothing ties it to the fork actually being played | The opponent must have played p1, and the piece and square must match a target. |
-| Duplicate forks "on consecutive user moves" | Pattern counts are per game, so the rule never changes them; rule 1 makes the case rare | Kept, in `analyze_game`, for the findings list and drills only. |
-| `cause` values without an order | F7 meets two causes | An order is proposed and listed as an open question. |
+| Duplicate forks "on consecutive user moves" | Pattern counts are per game, so the rule never changes them; rule 1 makes the case rare | **Dropped from `knight-fork-0.1`:** two identical forks on consecutive user moves are two findings. It can be added later if real data shows it matters. |
+| `cause` values without an order | F7 meets two causes | One value; the order `WALKED_INTO`, `REMOVED_GUARD`, `IGNORED_THREAT`, `OTHER` decides (decision (a)). |
 | "Engine-confirmed" losses | F2 and F4: 7. N4's hanging piece: 12 | The tables above. |
 
-## Open questions for Gergo
+## Decisions on the open questions
 
-- **(a) Order of `cause` when several hold.** F7 is both `WALKED_INTO` and `REMOVED_GUARD`. **Recommendation:** keep one value, in the order above (`WALKED_INTO` first). The moved piece being one of the targets is the most direct thing to show on the board. A list of causes would make every explanation template handle combinations. This should match the cause facts of [#34](https://github.com/Gergo019/blindspot-chess/issues/34) for the hanging piece.
-- **(b) Does `consequenceOfPly` change the hanging-piece finding's version?** It is a new fact on a `HANGING_PIECE` finding, set by a game-level rule, not by the detector. **Recommendation:** leave `detectorVersion` at `hanging-0.4` and document the rule here, because the detector's output for the move is unchanged. A re-analysis recomputes it anyway.
-- **(c) Should a consequence finding become a lesson position?** It is a real mistake, but its cause is the fork the user allowed one move earlier. **Recommendation:** leave it out of hanging-piece lessons (filter on the fact when lessons fill), for the same reason it is left out of the pattern counts: the lesson about it is the knight-fork unit.
-- **(d) Prepare fork drills before a fork unit exists?** Drill preparation calls `POST /judge` for every finding, whatever its motif. **Recommendation:** keep it. The verdicts are what the unit will need, and preparing them as findings arrive spreads the engine time out instead of doing it all when the unit ships.
-- **(e) The issue's acceptance criteria.** **Recommendation:**
-  - name the corrected losses (F2 and F4: 7; N4: 12);
-  - state the capture floor of rule 5;
-  - add F1 to the engine tests, because it is the only row that needs the floor;
-  - move "the double-counting rule is implemented and tested" into two criteria: the consequence fact in the analysis service, and its exclusion in the backend count.
+The draft of this ADR left four questions open; Gergo decided them on 2026-12-05.
+
+- **(a) `cause` is one value, with `WALKED_INTO` first** when several hold (the order in [Facts](#facts)). The moved piece being one of the targets is the most direct thing to show on the board, and a single value keeps explanation templates simple. The cause facts of [#34](https://github.com/Gergo019/blindspot-chess/issues/34) for the hanging piece should follow the same pattern.
+- **(b) `consequenceOfPly` leaves a hanging-piece finding at `hanging-0.4`.** The fact is set by a game-level rule, not by the detector, whose output for the move is unchanged; a re-analysis recomputes it anyway.
+- **(c) Consequence findings stay out of hanging-piece lessons.** Its cause is the fork the user allowed one move earlier, so the lesson about it is the knight-fork unit, the same reason it is left out of the pattern counts.
+- **(d) Fork drills are prepared as findings arrive,** so no backfill is needed when the fork unit comes. Addition: a drill whose motif has no unit in the curriculum must never be offered anywhere, neither in a lesson nor in the future SM-2 review queue screen (see [Consequences](#consequences) and the [drills](#what-changes-where) requirement).
+
+The draft's spec rule for repeated forks was dropped at the same time (see [Double counting](#double-counting)).
+
+## Proposed changes to #26's acceptance criteria
+
+Gergo updates the issue; proposed:
+
+- name the corrected losses (F2 and F4: 7; N4: 12);
+- state that the window always reaches the knight's capture (rule 5), with F1 as the reason;
+- add F1 to the engine tests, because it is the only row that needs that window;
+- replace "the double-counting rule is implemented and tested" by two criteria: the consequence fact in the analysis service, and its exclusion in the backend count and in hanging-piece lessons;
+- the repeated-fork rule is not part of `knight-fork-0.1`.
