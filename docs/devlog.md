@@ -4,6 +4,37 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-06: ADR 0009, the detector evaluation method (#138, PR #143)
+
+**Goal:** slice A of the detector evaluation (#124). Fix how `hanging-0.4` and `knight-fork-0.1` are measured, before any harness or labels exist, and check with a pilot that the method works.
+
+**Changes:**
+- **`docs/decisions/0009-detector-evaluation.md`:** status proposed.
+- **Issues:** #124 rewritten as the umbrella issue, with slices #138 (A, this PR), #139 (B, harness and puzzle evaluation), #140 (C, blind labelling tool and hand labels), #141 (D, detector cards and README table) and #142 (E, optional, an LLM as a second labeller).
+
+**Decisions:**
+- **Puzzles give "agreement with Lichess themes", not precision or recall.** The themes are rule-based tags, and they differ from our rules on purpose. The puzzles where they differ are reported as their own rows: rule 1, rule 2's capture exclusion, and gaps in the themes. Only hand labels of real-game mistakes give precision and recall.
+- **Puzzles go through `POST /analyze` unchanged,** as one-move games from the puzzle's FEN with M = `Moves[0]` and the mover as the user. No wrapper and no production change are needed: the service classifies M and runs both detectors exactly as in a game.
+- **Recall uses a sample of the mistakes where nothing fired,** combined with the population counts. Labelling every mistake would cost too much. The interval is conservative.
+- **Split by a seeded hash:** 20% development, 80% test. Error analysis only on development; test looked at once per version.
+- **LLM labels are typed in the label file and never mixed** into the human reference numbers.
+
+**Verification (the pilot, outside the repository, nothing committed):**
+- **The puzzle file:** 311,006,374 bytes. Its SHA-256 `5ca83388…ef12a` matches Lichess's published checksum. 6,217,718 puzzles.
+- **Field meaning confirmed** on a fixed 1% sample (62,214 puzzles): `FEN` is before `Moves[0]`, the side to move plays it, and the URL anchor is its half-move number.
+- **Theme counts:** `fork` 798,143 (knight forks 327,496 by the forking-piece rule), `hangingPiece` 226,454, both 10,999.
+- **Throughput:** 0.38 s median per position through `/analyze` (Apple M4, depth 16, 1 thread).
+- **Decisions on 50 per category:**
+  - `hangingPiece`: 31 fired `HANGING_PIECE`, and M was a mistake for our engine in 46;
+  - knight fork: 27 fired `ALLOWED_KNIGHT_FORK`, and 4 fired `HANGING_PIECE` by rule 2;
+  - neither: 48 had no finding.
+
+**Open points / risks:**
+- **Knight forks are rare in real games:** slice C may need about a thousand analysed games to find 30, a few hours of engine time in the background.
+- **The pilot's numbers are not results,** and nothing was tuned on them.
+
+**Links:** #124, #138 to #142, ADR 0004, ADR 0006, PR #143.
+
 ## 2026-12-06: Release v0.3.0 prepared (PR #137)
 
 **Goal:** prepare v0.3.0, the learning journey (slice 1, Hanging Pieces) and the knight fork, the same way as v0.2.0 (#69). Gergo tags and publishes after the merge.
