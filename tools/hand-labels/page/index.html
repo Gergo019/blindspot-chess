@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlindSpot labelling</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>BlindSpot labelling</h1>
+    <p id="progress" aria-live="polite"></p>
+  </header>
+  <main>
+    <section class="board-column" aria-label="Board">
+      <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+      <p id="caption"></p>
+      <div class="buttons">
+        <button id="before" type="button">Position before the move</button>
+        <button id="play" type="button">Play the move</button>
+        <button id="undo" type="button">Take back a try-out move</button>
+      </div>
+      <p class="hint">Click a piece, then a square, to try moves on this board. Nothing here is checked by an engine.</p>
+    </section>
+    <section class="panel" aria-label="Questions">
+      <p id="position-title" class="title"></p>
+      <fieldset id="q1">
+        <legend><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> After this move, can the opponent win one of the mover's knights, bishops, rooks or queens, so that the mover ends at least 2 points worse than after a good move?</legend>
+      </fieldset>
+      <fieldset id="q2">
+        <legend><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> After this move, can an opponent knight go, without capturing a piece other than a pawn, to a square where it attacks two targets (the king with check, a queen or rook, or a minor piece that cannot be taken back) and win one of them, leaving the mover at least 2 points worse than after a good move?</legend>
+      </fieldset>
+      <label for="note">Note (optional; say more for "other")</label>
+      <textarea id="note" rows="3"></textarea>
+      <div class="buttons">
+        <button id="prev" type="button">← Previous</button>
+        <button id="next" type="button">Next →</button>
+        <button id="first-open" type="button">First unlabelled</button>
+        <button id="export" type="button">Export label file</button>
+      </div>
+      <p id="status" aria-live="polite"></p>
+      <p class="hint">Keys: 1/2/3 and 4/5/6 answer yes/no/unsure; → or Enter for the next position, ← for the previous one. Every answer is saved at once.</p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

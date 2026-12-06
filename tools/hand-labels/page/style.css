@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; --light: #dfe4ea; --dark: #8a9bb0; --move: #f0883e; --focus: #1f6feb; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: Canvas; color: CanvasText; }
+header { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 16px; }
+h1 { font-size: 1.1rem; margin: 0; }
+main { display: flex; flex-wrap: wrap; gap: 24px; padding: 0 16px 16px; }
+.board-column { flex: 0 0 auto; }
+.board { display: grid; grid-template-columns: repeat(8, 56px); grid-template-rows: repeat(8, 56px); border: 2px solid #444; }
+.square { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; font-size: 40px; cursor: pointer; user-select: none; position: relative; }
+.square.light { background: var(--light); } .square.dark { background: var(--dark); }
+.square.played { box-shadow: inset 0 0 0 4px var(--move); }
+.square.selected { box-shadow: inset 0 0 0 4px var(--focus); }
+.square .coord { position: absolute; font-size: 10px; color: #333; left: 2px; bottom: 1px; }
+.panel { flex: 1 1 360px; max-width: 640px; }
+.title { font-weight: 600; }
+fieldset { margin: 0 0 12px; }
+legend { font-size: .95rem; line-height: 1.35; }
+.answers label { margin-right: 14px; }
+.reasons { margin-top: 6px; font-size: .9rem; }
+.reasons label { display: block; }
+.hidden { display: none; }
+textarea { width: 100%; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+button { padding: 6px 10px; }
+.hint { font-size: .85rem; opacity: .75; }
+kbd { border: 1px solid #888; border-radius: 3px; padding: 0 4px; font-size: .8rem; }

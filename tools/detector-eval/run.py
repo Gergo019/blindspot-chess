@@ -30,6 +30,7 @@ from evallib import CATEGORIES, one_move_game  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 LEDGER = HERE / "test-runs.json"
+SET = "lichess-puzzles"  # this run's name in the ledger
 ATTEMPTS = 3
 
 # Two known positions to read the detector versions from the running service (it does not report them
@@ -89,7 +90,8 @@ def main() -> int:
     versions = detector_versions(args.service_url)
     pair = f"{versions['HANGING_PIECE']}+{versions['ALLOWED_KNIGHT_FORK']}"
     ledger = json.loads(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else {"testRuns": []}
-    if args.split == "test" and any(r["detectors"] == pair for r in ledger["testRuns"]):
+    # The ledger is shared with the hand labels (tools/hand-labels), which write their own set name.
+    if args.split == "test" and any(r.get("set", SET) == SET and r["detectors"] == pair for r in ledger["testRuns"]):
         print(f"The test split was already looked at for {pair} (test-runs.json). ADR 0009: once per detector "
               "version. A new run needs a new detector version, or a reviewed edit of the ledger.",
               file=sys.stderr)
@@ -97,7 +99,7 @@ def main() -> int:
 
     if args.split == "test":
         # Recorded before the run starts: a run that stops halfway has still looked at the test set.
-        ledger["testRuns"].append({"detectors": pair, "date": dt.date.today().isoformat(), **git_commit()})
+        ledger["testRuns"].append({"set": SET, "detectors": pair, "date": dt.date.today().isoformat(), **git_commit()})
         LEDGER.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
 
     sample = json.loads(args.sample.read_text(encoding="utf-8"))

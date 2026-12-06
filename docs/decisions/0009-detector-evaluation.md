@@ -1,7 +1,7 @@
 # 0009: Detector evaluation method
 
 - Status: accepted (merged in #143)
-- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files))
+- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files)), and again for the hand labels (#140: reason tags, the shared ledger, the files; see the [second amendment](#amendment-2026-12-06-140-reason-tags-shared-ledger-hand-label-files))
 - Issue: [#138](https://github.com/Gergo019/blindspot-chess/issues/138), part of [#124](https://github.com/Gergo019/blindspot-chess/issues/124)
 
 ## Context
@@ -222,3 +222,21 @@ Building the harness (slice B) needed three things this ADR left open. Gergo dec
   - There is no override flag: a rerun means editing the ledger in a reviewed pull request.
   - The analysis service does not report its detector versions, so the harness reads them from two probe positions (ADR 0006's F2 and a hanging queen) before every run.
 - **Committed files:** the report (markdown) and the run record (JSON) of each run are committed under `tools/detector-eval/results/`. The per-position results stay in the git-ignored cache, like the puzzle database. Anyone with the same file, seed and versions can recreate them.
+
+## Amendment 2026-12-06 (#140): reason tags, shared ledger, hand-label files
+
+Building the labelling tool (slice C, `tools/hand-labels/`) settled four points this ADR left open:
+
+- **Reason tags in the label format.**
+  - For a "no" or "unsure" answer, the labeller can tick reasons that name the classes the puzzles' development-split error analysis found (#144): `mate`, `laterInForcingLine`, `beyondCap`, `smallLoss` and `other`. This lets a label tell "the detector is wrong" from "the rule leaves this out on purpose".
+  - The label record gets an optional `reasons` object, one list per question, for example `{"hangingPiece": ["mate"], "knightFork": []}`. Reasons are only allowed for "no" or "unsure".
+  - Everything else in the format is unchanged.
+- **The page shows what the labelling protocol says, and no more:**
+  - the position before M, with M marked;
+  - a board on which the labeller can play M and try any other moves.
+
+  No engine line is shown, not even the best move. The protocol forbids it, so the labeller's judgement is their own.
+- **The test-split ledger is shared** (`tools/detector-eval/test-runs.json`). Each entry names its set: `lichess-puzzles` for the puzzle runs, `real-games-2013-02` for these labels. Each set is scored on its test split once per pair of detector versions.
+- **Files:**
+  - **Git-ignored cache:** the game month, the per-game analyses, the blind positions file, the verdicts file and the labelling progress all stay in `tools/hand-labels/cache/`. The blind file and the verdicts file are separate files, and the page never reads the verdicts.
+  - **Committed in phase 2:** the label file (this ADR's format) and the verdicts file, so the scoring can be repeated from the repository. Both hold only positions from CC0 games and detector outputs, no personal data.
