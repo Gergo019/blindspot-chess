@@ -34,7 +34,7 @@ Puzzles with both themes are left out.
 **The forking piece** (`evallib.forking_piece`):
 - **The forking move** is the first of the solver's moves (`Moves[1]`, `Moves[3]`, …) after which the moved piece attacks two or more of the opponent's king, queen, rook, bishop or knight, counted with python-chess `attacks` from its new square (pins ignored).
 - **The forking piece** is the piece that made that move.
-- **Rule 2:** if the forking move itself captures a knight, bishop, rook or queen, our rule 2 makes the case a hanging piece. A `HANGING_PIECE` finding on such a puzzle is an expected difference, not a miss.
+- **Rule 2:** if the puzzle's first solution move, or the forking move itself, captures a knight, bishop, rook or queen, our rule 2 makes the case a hanging piece. A `HANGING_PIECE` finding on such a puzzle is an expected difference, not a miss (ADR 0009, amendment of 2026-12-07). `report.py` reads the first solution move from the sample, so it needs `--sample`.
 
 ## Sample, split and the test-split ledger
 
@@ -73,7 +73,7 @@ uv run --no-project --with-requirements tools/detector-eval/requirements.txt pyt
   --results tools/detector-eval/cache/results-development.json --record "$RUN/run.json"
 uv run --no-project --with-requirements tools/detector-eval/requirements.txt python -I \
   tools/detector-eval/report.py --results tools/detector-eval/cache/results-development.json \
-  --output "$RUN/report.md"
+  --sample tools/detector-eval/cache/sample.json --output "$RUN/report.md"
 
 docker stop blindspot-analysis-eval
 ```

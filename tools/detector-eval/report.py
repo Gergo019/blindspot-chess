@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evallib import CATEGORIES, share  # noqa: E402
+from evallib import CATEGORIES, first_solution_move_captures, share  # noqa: E402
 
 FLAGGED = ("MISTAKE", "BLUNDER")
 TITLES = {"hangingPiece": "Lichess theme `hangingPiece`",
@@ -24,6 +24,19 @@ TITLES = {"hangingPiece": "Lichess theme `hangingPiece`",
 
 def motifs(entry: dict) -> set[str]:
     return {f["motif"] for f in entry.get("findings", [])}
+
+
+def expected_by_rule2(entry: dict) -> bool:
+    """ADR 0009, amendment of 2026-12-07 (#141): the forking move, or the first solution move before it,
+    captures a knight, bishop, rook or queen. Then `HANGING_PIECE` is our rules' intended verdict."""
+    return entry["forkCapturesPiece"] or entry.get("firstMoveCapturesPiece", False)
+
+
+def with_first_move_captures(results: list[dict], sample: dict) -> list[dict]:
+    """The results with `firstMoveCapturesPiece` from the sample's FEN and moves (joined by puzzle id)."""
+    by_id = {p["id"]: p for p in sample["puzzles"]}
+    return [{**r, "firstMoveCapturesPiece": first_solution_move_captures(by_id[r["id"]]["fen"], by_id[r["id"]]["moves"])}
+            for r in results]
 
 
 def classes(entries: list[dict], category: str) -> dict[str, list[dict]]:
@@ -38,7 +51,7 @@ def classes(entries: list[dict], category: str) -> dict[str, list[dict]]:
             add("failed", e)
         elif e["classification"] not in FLAGGED:
             add("notAMistake", e)
-        elif category == "knightFork" and "HANGING_PIECE" in motifs(e) and e["forkCapturesPiece"]:
+        elif category == "knightFork" and "HANGING_PIECE" in motifs(e) and expected_by_rule2(e):
             add("hangingByRule2", e)
         elif "ALLOWED_KNIGHT_FORK" in motifs(e):
             add("knightFork", e)
@@ -53,7 +66,8 @@ ROWS = {
     "hangingPiece": [("hangingPiece", "`HANGING_PIECE`: **agreement with the theme**"),
                      ("knightFork", "`ALLOWED_KNIGHT_FORK`"), ("none", "no finding")],
     "knightFork": [("knightFork", "`ALLOWED_KNIGHT_FORK`: **agreement with the theme**"),
-                   ("hangingByRule2", "`HANGING_PIECE`, the forking move takes a piece: expected difference (rule 2)"),
+                   ("hangingByRule2", "`HANGING_PIECE`, the first solution move or the forking move takes a piece: "
+                                      "expected difference (rule 2)"),
                    ("hangingPiece", "`HANGING_PIECE`, other"), ("none", "no finding")],
     "neither": [("none", "no finding: **agreement with the themes**"),
                 ("hangingPiece", "`HANGING_PIECE`"), ("knightFork", "`ALLOWED_KNIGHT_FORK`")],
@@ -118,10 +132,14 @@ def build_report(record: dict, results: list[dict]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, required=True)
+    parser.add_argument("--sample", type=Path, required=True,
+                        help="sample JSON from sample.py: its FEN and moves give the first solution move's capture")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     data = json.loads(args.results.read_text(encoding="utf-8"))
-    args.output.write_text(build_report(data["record"], data["results"]), encoding="utf-8")
+    sample = json.loads(args.sample.read_text(encoding="utf-8"))
+    results = with_first_move_captures(data["results"], sample)
+    args.output.write_text(build_report(data["record"], results), encoding="utf-8")
     return 0
 
 
