@@ -1,7 +1,7 @@
 # 0009: Detector evaluation method
 
 - Status: accepted (merged in #143)
-- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files)), and again for the hand labels (#140: reason tags, the shared ledger, the files; see the [second amendment](#amendment-2026-12-06-140-reason-tags-shared-ledger-hand-label-files))
+- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files)), and again for the hand labels (#140: reason tags, the shared ledger, the files; see the [second amendment](#amendment-2026-12-06-140-reason-tags-shared-ledger-hand-label-files)), and a third time before any labelling (#140: the hand-labelled set's development share, the seeds in the label file; see the [third amendment](#amendment-2026-12-06-140-development-share-of-the-hand-labelled-set-seeds-in-the-label-file))
 - Issue: [#138](https://github.com/Gergo019/blindspot-chess/issues/138), part of [#124](https://github.com/Gergo019/blindspot-chess/issues/124)
 
 ## Context
@@ -75,7 +75,7 @@ The label questions use the wording of ADR 0004 and ADR 0006. Per motif, on a mo
 
 ### Development and test split
 
-- **Split:** every position (a puzzle id, or game id plus ply) is in the **development** set if `sha256("blindspot-eval-v1:" + id)` taken as a number is below 20% of its range, and in the **test** set otherwise. The seed string is fixed, so the split never changes between runs.
+- **Split:** every position (a puzzle id, or game id plus ply) is in the **development** set if `sha256("blindspot-eval-v1:" + id)` taken as a number is below 20% of its range, and in the **test** set otherwise. The seed string is fixed, so the split never changes between runs. The hand-labelled real-game set uses 50% instead of 20% (third amendment); the puzzle sets keep 20%.
 - **Error analysis** (why a position disagrees) is done **only on the development set**.
 - **The test set is looked at once per detector version,** for the reported numbers. Nothing is tuned on it.
 
@@ -113,7 +113,9 @@ One JSON file per labelled set, in the repository (the positions come from CC0 g
 ```json
 {
   "set": "real-games-2013-02",
-  "seed": "blindspot-eval-v1",
+  "sampleSeed": "blindspot-labels-sample-v1",
+  "splitKey": "blindspot-eval-v1",
+  "orderSeed": "blindspot-labels-order-v1",
   "positions": [
     {
       "id": "abcd1234:23",
@@ -131,6 +133,12 @@ One JSON file per labelled set, in the repository (the positions come from CC0 g
 }
 ```
 
+- **The three seeds are named separately** (third amendment):
+  - `sampleSeed`: which positions were drawn;
+  - `splitKey`: the key of the development/test split;
+  - `orderSeed`: the order in which the page showed them.
+
+  A label file without all three is invalid.
 - **`labeller.type`** is `"human"` or `"llm"`. For `"llm"`, the labeller also has `model` (the exact model id) and `prompt_version`.
 - **LLM labels are never mixed into the human reference numbers.** An LLM result (slice E, [#142](https://github.com/Gergo019/blindspot-chess/issues/142)) is reported separately, as agreement and Cohen's kappa against the human labels, with counts.
 - **Detector decisions are stored in a separate run file,** never in the label file, so a label is always given blind.
@@ -240,3 +248,14 @@ Building the labelling tool (slice C, `tools/hand-labels/`) settled four points 
 - **Files:**
   - **Git-ignored cache:** the game month, the per-game analyses, the blind positions file, the verdicts file and the labelling progress all stay in `tools/hand-labels/cache/`. The blind file and the verdicts file are separate files, and the page never reads the verdicts.
   - **Committed in phase 2:** the label file (this ADR's format) and the verdicts file, so the scoring can be repeated from the repository. Both hold only positions from CC0 games and detector outputs, no personal data.
+
+## Amendment 2026-12-06 (#140): development share of the hand-labelled set, seeds in the label file
+
+Decided by Gergo after phase 1 of #140 and before any label existed:
+
+- **Development share of the hand-labelled real-game set: 50% instead of 20%.**
+  - **Why:** with 130 positions, 20% left 6 hanging-piece, 4 knight-fork and 14 recall positions on the development side. That is below the 10-label rule in every precision cell, so no error analysis of the hand labels would be possible.
+  - **When:** decided before any label existed and before any hand-label result was looked at. Only the firing counts of the analysed games had been seen, and the test-split ledger had no entry for this set.
+  - **A per-set setting, not a global change.** The puzzle sets keep 20%, and the split key (`blindspot-eval-v1`) stays the same. So every position that was development at 20% is still development at 50%.
+  - **Which positions are drawn does not change.** The sample is drawn by its own seed before the split, so the same 130 positions stay in the sample. Only their split assignment changes: 18 hanging piece, 17 knight fork and 33 recall on the development side; 22, 13 and 27 on the test side.
+- **The label file names its three seeds** (`sampleSeed`, `splitKey`, `orderSeed`) instead of one `seed` field. The single field could not say which of the three seeds it meant. The format section above shows the new form.
