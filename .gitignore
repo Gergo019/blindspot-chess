@@ -38,3 +38,5 @@ CLAUDE.md
 
 # Demo-data tool: downloaded Lichess database files
 tools/demo-data/cache/
+# Detector evaluation: the puzzle database, samples and per-position results (ADR 0009)
+tools/detector-eval/cache/

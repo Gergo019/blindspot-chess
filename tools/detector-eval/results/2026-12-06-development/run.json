@@ -1,0 +1,29 @@
+{
+  "split": "development",
+  "date": "2026-12-06T11:49:13+00:00",
+  "commit": "1b2b76e23e93e86680271cdedab9bf2110f2ec82",
+  "dirty": false,
+  "detectors": {
+    "ALLOWED_KNIGHT_FORK": "knight-fork-0.1",
+    "HANGING_PIECE": "hanging-0.4"
+  },
+  "engine": {
+    "name": "Stockfish",
+    "version": "19",
+    "depth": 16,
+    "threads": 1,
+    "hashMb": 64
+  },
+  "puzzleFileSha256": "5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a",
+  "sampleSeed": "blindspot-eval-sample-v1",
+  "perCategory": 2000,
+  "splitKey": "blindspot-eval-v1 (20% development, 80% test)",
+  "sampleSizes": {
+    "hangingPiece": 382,
+    "knightFork": 405,
+    "neither": 424
+  },
+  "errors": 0,
+  "seconds": 587.6,
+  "secondsPerPosition": 0.485
+}
