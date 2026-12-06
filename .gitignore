@@ -40,3 +40,5 @@ CLAUDE.md
 tools/demo-data/cache/
 # Detector evaluation: the puzzle database, samples and per-position results (ADR 0009)
 tools/detector-eval/cache/
+# Hand labels: the game month, per-game analyses, the sample, the verdicts and the labelling progress
+tools/hand-labels/cache/
