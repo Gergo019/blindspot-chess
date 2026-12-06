@@ -4,6 +4,67 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-06: Hand labels: 50% development share, named seeds, unsure flag (#140, PR #149)
+
+**Goal:** fix four points from the #147 report before any position is labelled. The detectors and the production code stay unchanged.
+
+**Changes:**
+- **ADR 0009, third amendment:** the hand-labelled real-game set's development share is 50% instead of 20%. `split_of` in `tools/detector-eval/evallib.py` takes the share as a per-set setting, with 20% as the puzzles' default.
+- **The label file names three seeds:** `sampleSeed`, `splitKey` and `orderSeed` replace `seed`, in the export, the validation, the ADR's example and its format description.
+- **`score.py`:** flags a cell with more than 10% "unsure", in the JSON and in the markdown report.
+- **README:** exactly what the labelling page shows; no engine output.
+- **Regenerated in the git-ignored cache:** the blind positions file and the verdicts file.
+- **This log:** restores the #147 entry below. #147 was merged at its first commit, before its devlog commit (`cf15c6c`) was in the PR, so main had no entry for it. The entry is unchanged.
+
+**Decisions:**
+- **50%, decided by Gergo,** before any label existed and before any hand-label result was looked at; only the firing counts were known. The test ledger has no hand-label entry. The alternative, a larger sample at 20%, would have meant more labelling time for the same development counts.
+- **Same split key, so the development sets nest:** the 24 positions that were development at 20% stay development.
+- **The export takes the sample seed and the split key from the set's settings,** not from the blind file. The blind file cannot carry the sample seed: its name contains "sample", and the page must not see sample information. `draw_sample.py` lost its seed overrides, so the label file always names the seeds actually used.
+- **"More than 10%" is strict:** exactly 10% is not flagged.
+
+**Verification:**
+- **Unit tests:** detector-eval 22 pass, hand-labels 26 pass (9 new).
+- **Sample before and after:** the same 130 ids and the same blind file (ids, positions, moves, order). The strata and the population counts are unchanged.
+- **New split:** hanging piece 18 development and 22 test, knight fork 17 and 13, recall 33 and 27.
+- **Leak check** on the regenerated blind file: no forbidden field. `development` is now forbidden too.
+- **Export smoke test** through `serve.py`: the three seeds are present.
+
+**Open points / risks:**
+- **Can the labeller consult an engine while labelling?** ADR 0009 does not say. The page shows no engine output, but the ADR does not cover outside tools. For Gergo to decide before labelling.
+- **The move is marked, not drawn as an arrow:** the page outlines the move's two squares in orange, while the ADR's protocol says "M as an arrow". The README now says what the page does. Not changed here, since it was not one of the four points.
+
+**Links:** #140, ADR 0009, PR #147, PR #149.
+
+## 2026-12-06: The blind labelling tool for real-game hand labels, phase 1 (#140, PR #147)
+
+**Goal:** slice C of the detector evaluation (#124), phase 1. Build ADR 0009's test set 2: a sample of real-game mistakes, a blind labelling page and a scoring script. The labelling itself (Gergo) and the committed labels are phase 2. The detectors and the production code stay unchanged.
+
+**Changes:**
+- **`tools/hand-labels/`:** `download_games.py`, `analyse_games.py`, `draw_sample.py`, `serve.py` with `page/`, `score.py`, `lablib.py`, unit tests and a README.
+- **`.gitignore`:** ignores `tools/hand-labels/cache/`.
+- **`tools/detector-eval/run.py`:** ledger entries carry a set name (`lichess-puzzles`), because the hand labels share the ledger.
+- **ADR 0009:** second amendment of 2026-12-06. It covers the reason tags, no engine line on the page, the shared ledger, and which files are committed in which phase.
+
+**Decisions:**
+- **The page shows no engine line, not even the best move:** the ADR's labelling protocol forbids it, so I followed the ADR. The alternative, showing the engine's reply as the prompt suggested, would put the engine's judgement into the label.
+- **A local helper rather than a chess library in the page:** `serve.py` (standard library plus python-chess, already pinned) plays try-out moves and saves every answer, so the page needs no npm dependency and runs offline.
+- **Blind and verdicts files kept apart;** both stay in the git-ignored cache in phase 1. Phase 2 commits the label file and the verdicts file, so the scoring can be repeated.
+- **2,000 games, not the prompt's ~1,500 limit:** the 200-game measurement gave 3 forks. Gergo chose to run to 2,000.
+- **A sampling order separate from the split hash,** as for the puzzles, plus a third seed for the page order. The page order mixes the strata.
+
+**Verification:**
+- **Unit tests:** 39 pass (17 new: the sample's determinism, plan and split, the blind file's fields, the leak check on the blind file and the page, label validation, recall against a hand-computed example, and scoring that leaves out unsure, both-yes, other-split and LLM labels).
+- **Measurement:** 200 games in 1,033 s with 4 workers. 3 knight-fork firings (1.5% of games), 69 hanging-piece firings, 804 mistakes.
+- **Full run:** 2,000 games in 9,932 s more, 1 failed (a transient HTTP error), 8,025 mistakes: 703 hanging-piece firings, 61 knight-fork firings, 7,261 without a finding.
+- **Sample:** 130 positions: 40 hanging piece (6 development, 34 test), 30 knight fork (4 and 26), 60 recall (14 and 46). No forbidden field in the blind file.
+- **Dry run:** Playwright drove the real page against the first 200 games' sample. It checked the move marking, playing the move, key answers, reason tags, going back, a reload and the export. The page made no request outside the local helper. A synthetic label file was scored end to end.
+
+**Open points / risks:**
+- **Too few development labels:** with the ADR's 20% development split, 130 positions give only 6, 4 and 14 development positions. The development report will say "too few to estimate" for every precision. Gergo decides whether to draw more development positions or to treat this set as mostly a test set.
+- **The analysis service was stopped** after the run. The cache holds the 2,000 analysed games, so phase 2 needs no engine time.
+
+**Links:** #140, #124, ADR 0009, PR #147.
+
 ## 2026-12-06: The evaluation harness and the puzzle evaluation, development split (#139, PR #144)
 
 **Goal:** slice B of the detector evaluation (#124). Build ADR 0009's harness for the Lichess puzzles, and run it on the development split. The detectors and the production code stay unchanged, and the test split is not run.
