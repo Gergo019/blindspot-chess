@@ -4,6 +4,36 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-06: The blind labelling tool for real-game hand labels, phase 1 (#140, PR #147)
+
+**Goal:** slice C of the detector evaluation (#124), phase 1. Build ADR 0009's test set 2: a sample of real-game mistakes, a blind labelling page and a scoring script. The labelling itself (Gergo) and the committed labels are phase 2. The detectors and the production code stay unchanged.
+
+**Changes:**
+- **`tools/hand-labels/`:** `download_games.py`, `analyse_games.py`, `draw_sample.py`, `serve.py` with `page/`, `score.py`, `lablib.py`, unit tests and a README.
+- **`.gitignore`:** ignores `tools/hand-labels/cache/`.
+- **`tools/detector-eval/run.py`:** ledger entries carry a set name (`lichess-puzzles`), because the hand labels share the ledger.
+- **ADR 0009:** second amendment of 2026-12-06. It covers the reason tags, no engine line on the page, the shared ledger, and which files are committed in which phase.
+
+**Decisions:**
+- **The page shows no engine line, not even the best move:** the ADR's labelling protocol forbids it, so I followed the ADR. The alternative, showing the engine's reply as the prompt suggested, would put the engine's judgement into the label.
+- **A local helper rather than a chess library in the page:** `serve.py` (standard library plus python-chess, already pinned) plays try-out moves and saves every answer, so the page needs no npm dependency and runs offline.
+- **Blind and verdicts files kept apart;** both stay in the git-ignored cache in phase 1. Phase 2 commits the label file and the verdicts file, so the scoring can be repeated.
+- **2,000 games, not the prompt's ~1,500 limit:** the 200-game measurement gave 3 forks. Gergo chose to run to 2,000.
+- **A sampling order separate from the split hash,** as for the puzzles, plus a third seed for the page order. The page order mixes the strata.
+
+**Verification:**
+- **Unit tests:** 39 pass (17 new: the sample's determinism, plan and split, the blind file's fields, the leak check on the blind file and the page, label validation, recall against a hand-computed example, and scoring that leaves out unsure, both-yes, other-split and LLM labels).
+- **Measurement:** 200 games in 1,033 s with 4 workers. 3 knight-fork firings (1.5% of games), 69 hanging-piece firings, 804 mistakes.
+- **Full run:** 2,000 games in 9,932 s more, 1 failed (a transient HTTP error), 8,025 mistakes: 703 hanging-piece firings, 61 knight-fork firings, 7,261 without a finding.
+- **Sample:** 130 positions: 40 hanging piece (6 development, 34 test), 30 knight fork (4 and 26), 60 recall (14 and 46). No forbidden field in the blind file.
+- **Dry run:** Playwright drove the real page against the first 200 games' sample. It checked the move marking, playing the move, key answers, reason tags, going back, a reload and the export. The page made no request outside the local helper. A synthetic label file was scored end to end.
+
+**Open points / risks:**
+- **Too few development labels:** with the ADR's 20% development split, 130 positions give only 6, 4 and 14 development positions. The development report will say "too few to estimate" for every precision. Gergo decides whether to draw more development positions or to treat this set as mostly a test set.
+- **The analysis service was stopped** after the run. The cache holds the 2,000 analysed games, so phase 2 needs no engine time.
+
+**Links:** #140, #124, ADR 0009, PR #147.
+
 ## 2026-12-06: The evaluation harness and the puzzle evaluation, development split (#139, PR #144)
 
 **Goal:** slice B of the detector evaluation (#124). Build ADR 0009's harness for the Lichess puzzles, and run it on the development split. The detectors and the production code stay unchanged, and the test split is not run.
