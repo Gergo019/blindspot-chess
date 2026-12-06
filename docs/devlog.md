@@ -4,6 +4,48 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-06: The evaluation harness and the puzzle evaluation, development split (#139, PR #144)
+
+**Goal:** slice B of the detector evaluation (#124). Build ADR 0009's harness for the Lichess puzzles, and run it on the development split. The detectors and the production code stay unchanged, and the test split is not run.
+
+**Changes:**
+- **`tools/detector-eval/`:** `download.py`, `sample.py`, `run.py`, `report.py`, `evallib.py`, unit tests, a README, and the test-split ledger `test-runs.json` (empty).
+- **`.gitignore`:** ignores `tools/detector-eval/cache/`, which holds the puzzle database, the sample and the per-position results.
+- **ADR 0009:** the amendment of 2026-12-06, and status accepted (#143).
+- **Results:** `tools/detector-eval/results/2026-12-06-development/` holds the report, the run record and the error analysis.
+- **#124:** the label `idea` is replaced by `enhancement`.
+
+**Decisions:**
+- **The ADR left three things open; Gergo decided them before the build:**
+  - 2,000 puzzles per category, drawn before the split;
+  - a committed ledger that allows the test split once per pair of detector versions, written before the run starts, with no override flag;
+  - only the report and the run record are committed, not the per-position results.
+- **The sample order has its own seed** (`blindspot-eval-sample-v1`). With the split key's hash, the smallest keys would all be in the development set.
+- **Detector versions are read from the running service** by two probe positions (ADR 0006's F2, and 2. Qg4?? Bxg4), because `/health` does not report them.
+- **No wrapper:** the one-move game through `POST /analyze` is the production path, as the pilot showed.
+- **Not in CI,** like `tools/demo-data`: the unit tests run with the README's `uv` command.
+
+**Verification:**
+- **Unit tests:** 22 pass (Wilson against reference values, split stability and pinned ids, the sample order, the forking-piece rule, categories, the one-move game, the report's rows and wording).
+- **Download:** verified 311,006,374 bytes and the pinned SHA-256; 6,217,718 puzzles.
+- **Sample:** byte-identical when drawn twice. Development split: 382 `hangingPiece`, 405 knight fork and 424 neither; the test split has 1,618, 1,595 and 1,576.
+- **The run:** 1,211 positions in 588 s (0.49 s each), 0 failed, on commit `1b2b76e` with a clean tree. The service is the runtime image of this branch, whose analysis service is identical to main's.
+- **Agreement with Lichess themes,** of the puzzles where M is a mistake for our engine:
+  - `HANGING_PIECE` on `hangingPiece`: 192 of 338 (57%, 51–62%);
+  - `ALLOWED_KNIGHT_FORK` on knight forks: 203 of 403 (50%, 46–55%);
+  - no finding on neither: 363 of 391 (93%, 90–95%).
+- **Rule 1:** removes 44 of 382 `hangingPiece` puzzles.
+
+**Open points / risks:**
+- **An open definition for ADR 0009:** 24 knight-fork puzzles start with a capture that wins a piece before the fork, so `HANGING_PIECE` is our rules' intended verdict. Only a capture by the forking move itself counts as rule 2's expected difference today. Whether these count too is for the ADR to decide; they are reported as their own class.
+- **Findings for separate issues:**
+  - forks after a forcing first move (55);
+  - the 8-ply cap (100 in all, #41);
+  - a target taken first by another piece and only then by the knight (`6Bv8Z`).
+- **For slice C:** 1 knight fork was found in 34 real games analysed for the demo (`016gelpz`). About 30 forks for the precision sample need on the order of 1,000 games, about 3 hours of analysis at about 10 s per game. That estimate rests on one fork, so it is rough.
+
+**Links:** #124, #139, ADR 0009, PR #144.
+
 ## 2026-12-06: ADR 0009, the detector evaluation method (#138, PR #143)
 
 **Goal:** slice A of the detector evaluation (#124). Fix how `hanging-0.4` and `knight-fork-0.1` are measured, before any harness or labels exist, and check with a pilot that the method works.
