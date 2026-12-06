@@ -29,9 +29,11 @@ def _hash_fraction(text: str) -> float:
     return int.from_bytes(digest, "big") / 2 ** 256
 
 
-def split_of(position_id: str) -> str:
-    """ADR 0009: "development" if sha256("blindspot-eval-v1:" + id) is below 20% of its range, else "test"."""
-    return "development" if _hash_fraction(f"{SPLIT_KEY}:{position_id}") < DEVELOPMENT_SHARE else "test"
+def split_of(position_id: str, development_share: float = DEVELOPMENT_SHARE) -> str:
+    """ADR 0009: "development" if sha256("blindspot-eval-v1:" + id) is below the set's development share of its
+    range, else "test". The share is a per-set setting: 20% for the puzzles (the default), 50% for the hand-labelled
+    real games (third amendment). Same key, so a position that is development at 20% is development at 50% too."""
+    return "development" if _hash_fraction(f"{SPLIT_KEY}:{position_id}") < development_share else "test"
 
 
 def sample_key(seed: str, position_id: str) -> str:

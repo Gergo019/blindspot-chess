@@ -23,7 +23,7 @@ import chess
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from lablib import SET, validate  # noqa: E402
+from lablib import label_file, validate  # noqa: E402
 
 PAGE = HERE / "page"
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -93,14 +93,7 @@ def make_handler(positions_file: Path, progress_file: Path, export_file: Path, l
                 self.send(200, json.dumps({"legal": True, "fen": board.fen(), "san": san}).encode())
             elif self.path == "/api/export":
                 progress = json.loads(progress_file.read_text(encoding="utf-8")) if progress_file.exists() else {}
-                labels = progress.get("labels", {})
-                out = {"set": SET, "seed": positions["orderSeed"], "positions": []}
-                for pid, label in sorted(labels.items(), key=lambda kv: by_id[kv[0]]["order"]):
-                    p = by_id[pid]
-                    out["positions"].append({"id": pid, "fen": p["fen"], "moveUci": p["moveUci"], "label": {
-                        "labeller": {"type": "human", "id": labeller_id}, "answers": label["answers"],
-                        "reasons": label.get("reasons", {}), "note": label.get("note", ""), "order": p["order"],
-                        "labelledAt": label["labelledAt"]}})
+                out = label_file(positions, progress.get("labels", {}), labeller_id)
                 errors = validate(out)
                 if errors:
                     self.send(HTTPStatus.UNPROCESSABLE_ENTITY, json.dumps({"errors": errors[:20]}).encode())
