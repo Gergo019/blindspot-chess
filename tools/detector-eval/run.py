@@ -87,6 +87,9 @@ def main() -> int:
     parser.add_argument("--record", type=Path, required=True, help="run record JSON (committed)")
     args = parser.parse_args()
 
+    # Read once, before the ledger is written: the test split's own ledger entry must not mark the run's
+    # tree as having local changes.
+    source = git_commit()
     versions = detector_versions(args.service_url)
     pair = f"{versions['HANGING_PIECE']}+{versions['ALLOWED_KNIGHT_FORK']}"
     ledger = json.loads(LEDGER.read_text(encoding="utf-8")) if LEDGER.exists() else {"testRuns": []}
@@ -99,7 +102,7 @@ def main() -> int:
 
     if args.split == "test":
         # Recorded before the run starts: a run that stops halfway has still looked at the test set.
-        ledger["testRuns"].append({"set": SET, "detectors": pair, "date": dt.date.today().isoformat(), **git_commit()})
+        ledger["testRuns"].append({"set": SET, "detectors": pair, "date": dt.date.today().isoformat(), **source})
         LEDGER.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
 
     sample = json.loads(args.sample.read_text(encoding="utf-8"))
@@ -130,7 +133,7 @@ def main() -> int:
     record = {
         "split": args.split,
         "date": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        **git_commit(),
+        **source,
         "detectors": versions,
         "engine": engine,
         "puzzleFileSha256": args.puzzle_sha256,
