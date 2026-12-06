@@ -1,7 +1,7 @@
 # 0009: Detector evaluation method
 
-- Status: proposed
-- Date: 2026-12-06
+- Status: accepted (merged in #143)
+- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files))
 - Issue: [#138](https://github.com/Gergo019/blindspot-chess/issues/138), part of [#124](https://github.com/Gergo019/blindspot-chess/issues/124)
 
 ## Context
@@ -210,3 +210,15 @@ Run on 2026-12-06 to check that the method works and to give this ADR real numbe
   - The themes miss some hanging pieces (2 of 50 "neither").
 
   All three are reported as their own rows in slice B.
+
+## Amendment 2026-12-06 (#139): sample size, test-split ledger, committed files
+
+Building the harness (slice B) needed three things this ADR left open. Gergo decided them:
+
+- **Sample size: 2,000 puzzles per category, drawn before the split.** The harness draws the 2,000 puzzles per category with the smallest `sha256(sample seed + ":" + id)` and then splits them by the hash above. That puts about 400 per category in the development set (Wilson intervals about ±5 points) and about 1,600 in the test set. The sample seed (`blindspot-eval-sample-v1`) differs from the split key on purpose: with the split's own hash, the smallest keys would all be in the development set.
+- **The test split is guarded by a committed ledger,** `tools/detector-eval/test-runs.json`.
+  - The harness refuses to run the test split for a pair of detector versions already in the ledger.
+  - It adds the pair before the run starts, so a run that stops halfway still counts as having looked.
+  - There is no override flag: a rerun means editing the ledger in a reviewed pull request.
+  - The analysis service does not report its detector versions, so the harness reads them from two probe positions (ADR 0006's F2 and a hanging queen) before every run.
+- **Committed files:** the report (markdown) and the run record (JSON) of each run are committed under `tools/detector-eval/results/`. The per-position results stay in the git-ignored cache, like the puzzle database. Anyone with the same file, seed and versions can recreate them.
