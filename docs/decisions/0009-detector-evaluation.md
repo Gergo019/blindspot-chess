@@ -1,7 +1,7 @@
 # 0009: Detector evaluation method
 
 - Status: accepted (merged in #143)
-- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files)), and again for the hand labels (#140: reason tags, the shared ledger, the files; see the [second amendment](#amendment-2026-12-06-140-reason-tags-shared-ledger-hand-label-files)), and a third time before any labelling (#140: the hand-labelled set's development share, the seeds in the label file; see the [third amendment](#amendment-2026-12-06-140-development-share-of-the-hand-labelled-set-seeds-in-the-label-file))
+- Date: 2026-12-06, amended the same day (#139: sample size, test-split ledger, committed files; see the [amendment](#amendment-2026-12-06-139-sample-size-test-split-ledger-committed-files)), and again for the hand labels (#140: reason tags, the shared ledger, the files; see the [second amendment](#amendment-2026-12-06-140-reason-tags-shared-ledger-hand-label-files)), and a third time before any labelling (#140: the hand-labelled set's development share, the seeds in the label file; see the [third amendment](#amendment-2026-12-06-140-development-share-of-the-hand-labelled-set-seeds-in-the-label-file)); amended on 2026-12-07 before the puzzle test split was run (#141: the expected difference for knight-fork puzzles; see the [fourth amendment](#amendment-2026-12-07-141-the-expected-difference-for-knight-fork-puzzles))
 - Issue: [#138](https://github.com/Gergo019/blindspot-chess/issues/138), part of [#124](https://github.com/Gergo019/blindspot-chess/issues/124)
 
 ## Context
@@ -35,7 +35,7 @@ BlindSpot reports a pattern only when a detector finds it. Nothing so far says h
   Puzzles with both themes are left out. The forking piece is the piece of the first solution move after which that piece attacks two or more of the opponent's king, queen, rook, bishop or knight.
 - **Reported strictly as "agreement with Lichess themes", never as precision or recall.** The themes are rule-based tags from Lichess's own generator, not ground truth, and they differ from our rules on purpose:
   - **Rule 1:** our detectors look only at a move the pinned engine classifies `MISTAKE` or `BLUNDER`.
-  - **Rule 2 of both detectors:** a knight fork whose first move captures a knight, bishop, rook or queen is a hanging-piece case.
+  - **Rule 2 of both detectors:** a knight fork whose first move captures a knight, bishop, rook or queen is a hanging-piece case. On a knight-fork puzzle, "first move" means the first solution move, whether or not it is the forking move ([fourth amendment](#amendment-2026-12-07-141-the-expected-difference-for-knight-fork-puzzles)).
   - **Gaps in the themes:** they are incomplete, and a "neither" puzzle can contain a hanging piece.
 
   Each of these is a separate row of the report, not hidden in the agreement figure: puzzles where M is not a mistake or blunder for our engine, and fork puzzles that end as `HANGING_PIECE`.
@@ -258,4 +258,14 @@ Decided by Gergo after phase 1 of #140 and before any label existed:
   - **When:** decided before any label existed and before any hand-label result was looked at. Only the firing counts of the analysed games had been seen, and the test-split ledger had no entry for this set.
   - **A per-set setting, not a global change.** The puzzle sets keep 20%, and the split key (`blindspot-eval-v1`) stays the same. So every position that was development at 20% is still development at 50%.
   - **Which positions are drawn does not change.** The sample is drawn by its own seed before the split, so the same 130 positions stay in the sample. Only their split assignment changes: 18 hanging piece, 17 knight fork and 33 recall on the development side; 22, 13 and 27 on the test side.
-- **The label file names its three seeds** (`sampleSeed`, `splitKey`, `orderSeed`) instead of one `seed` field. The single field could not say which of the three seeds it meant. The format section above shows the new form.
+- **The label file names its three seeds** (`sampleSeed`, `splitKey`, `orderSeed`) instead of one `seed` field.
+
+## Amendment 2026-12-07 (#141): the expected difference for knight-fork puzzles
+
+An evaluation definition, decided after the development-split error analysis (#144) only, and before the puzzle test split was run. The detectors are not changed.
+
+- **Before:** on a knight-fork puzzle, a `HANGING_PIECE` finding counted as the expected difference (rule 2) only when the forking move itself captured a knight, bishop, rook or queen. That was 2 development puzzles.
+- **Now:** it counts when the puzzle's first solution move already captures such a piece, or the forking move does. In those puzzles the solver wins a piece before the fork, and by rule 2 of ADR 0004 and ADR 0006 our rules call that a hanging piece, not an allowed fork.
+- **Why:** the error analysis found 24 more development puzzles of this kind, all in the row "`HANGING_PIECE`, other". Counting them as misses would report our own rule as a detector error.
+- **What changes in the report:** only the knight-fork table. The expected-difference row is renamed "the first solution move or the forking move takes a piece", and moves from 2 to 26 of 403. "`HANGING_PIECE`, other" goes from 24 to 0, and "agreement counting the expected difference" from 205 to 229 of 403. The agreement figure itself (`ALLOWED_KNIGHT_FORK`, 203 of 403) does not change.
+- **How:** the report generator reads each puzzle's FEN and moves from the sample (`tools/detector-eval/report.py --sample`). The saved development run was re-reported with this definition; nothing was re-analysed. The single field could not say which of the three seeds it meant. The format section above shows the new form.

@@ -48,6 +48,32 @@ The evaluation reports, per mode, unsupported claims (including examples that re
 - **Every coaching claim shown to a player has board evidence** they can play through.
 - **Only verified explanations are shown** (`Explanation.isShowable()`, `ExplanationRepository.findShowable`).
 
+## How well do the detectors work?
+
+Measured as [ADR 0009](docs/decisions/0009-detector-evaluation.md) decides. Every share has its count and a Wilson 95% interval.
+
+**Agreement with Lichess themes, on Lichess puzzles** (CC0). Each row counts puzzles where the puzzle's first move is a mistake or blunder for our engine.
+
+| Detector | Puzzles | Development split | Test split |
+|---|---|---|---|
+| `hanging-0.4` | tagged `hangingPiece`: the detector fires | 192 of 338 (57%, 95% CI 51–62%) | 771 of 1443 (53%, 95% CI 51–56%) |
+| `knight-fork-0.1` | tagged `fork`, by a knight: the detector fires | 203 of 403 (50%, 95% CI 46–55%) | 786 of 1585 (50%, 95% CI 47–52%) |
+| `knight-fork-0.1` | the same, counting a hanging piece taken first as expected (rule 2) | 229 of 403 (57%, 95% CI 52–62%) | 878 of 1585 (55%, 95% CI 53–58%) |
+| both | tagged neither: no detector fires | 363 of 391 (93%, 95% CI 90–95%) | 1309 of 1418 (92%, 95% CI 91–94%) |
+
+**Precision and recall** on blind hand-labelled positions from real games: **pending, added in phase 2 of [#140](https://github.com/Gergo019/blindspot-chess/issues/140).** No precision or recall is claimed until then.
+
+**How to read this:**
+
+- **Agreement is not accuracy.** The themes come from Lichess's own puzzle generator, not from a human judgement, and our rules differ from them on purpose. A puzzle where the detector stays silent is not necessarily a mistake of the detector.
+- **Why each detector stays silent on 43% of its development puzzles** (146 of 338 hanging-piece, 174 of 403 knight-fork puzzles), mostly by design or by a known limit:
+  - mates are left out on purpose (67 of the 146 silent hanging-piece puzzles in the development split);
+  - lines that are still forcing after 8 half-moves are not judged (52 hanging-piece and 48 knight-fork puzzles; [#41](https://github.com/Gergo019/blindspot-chess/issues/41));
+  - the knight-fork detector does not see forks that come after a check or sacrifice (55; [#145](https://github.com/Gergo019/blindspot-chess/issues/145)), or where the knight takes its target late (29; [#146](https://github.com/Gergo019/blindspot-chess/issues/146)).
+- **What the numbers do not say:** how often a finding shown to you is right in your own games, or how many of your real blind spots are missed. That is what precision and recall will measure.
+- **Development and test:** the development split was used to find the causes above. The test split was run once, afterwards, for the reported numbers.
+- **More:** the details, the limits and the rerun procedure are in the [detector cards](docs/detectors/README.md).
+
 ## Architecture
 
 ```

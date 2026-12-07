@@ -108,6 +108,24 @@ def classify_puzzle(fen: str, moves_uci: str, themes: str) -> dict | None:
     return {"category": "knightFork", "forkCapturesPiece": captures}
 
 
+def first_solution_move_captures(fen: str, moves_uci: str) -> bool:
+    """Whether the puzzle's first solution move (Moves[1]) captures a knight, bishop, rook or queen.
+
+    ADR 0009, amendment of 2026-12-07 (#141): on a knight-fork puzzle, a `HANGING_PIECE` finding is the
+    expected difference (rule 2) when the first solution move already captures such a piece, whether or not
+    it is the forking move. False if the line is too short or illegal.
+    """
+    board = chess.Board(fen)
+    moves = [chess.Move.from_uci(m) for m in moves_uci.split()]
+    if len(moves) < 2 or moves[0] not in board.legal_moves:
+        return False
+    board.push(moves[0])
+    if moves[1] not in board.legal_moves:
+        return False
+    captured = board.piece_at(moves[1].to_square)
+    return captured is not None and captured.color != board.turn and captured.piece_type in CAPTURABLE
+
+
 def one_move_game(fen: str, move_uci: str) -> tuple[str, str]:
     """A finished one-move game from ``fen`` with M = ``move_uci``, and the user's colour (the side playing M).
 

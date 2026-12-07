@@ -10,6 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evallib import (  # noqa: E402
     classify_puzzle,
+    first_solution_move_captures,
     forking_piece,
     one_move_game,
     sample_key,
@@ -18,7 +19,42 @@ from evallib import (  # noqa: E402
     theme_category,
     wilson,
 )
-from report import build_report, classes  # noqa: E402
+from report import build_report, classes, with_first_move_captures  # noqa: E402
+
+# Three knight-fork puzzles (ADR 0009, amendment of 2026-12-07): in each, Moves[0] ...h6 is the mistake and
+# the solver's Nb5-c7+ forks the king on e8 and the rook on a8.
+FORK_TAKES = ("r3k3/2b4p/8/1N6/8/8/6P1/6K1 b - - 0 1", "h7h6 b5c7")  # the forking move takes the bishop on c7
+EARLIER_TAKES = ("r3k3/p6p/8/1N6/8/7b/6P1/6K1 b - - 0 1", "h7h6 g2h3 a7a6 b5c7")  # gxh3 takes a bishop first
+NEITHER = ("r3k3/p6p/8/1N6/8/8/6P1/6K1 b - - 0 1", "h7h6 b5c7")  # a quiet fork, nothing taken
+EARLIER_TAKES_PAWN = ("r3k3/p6p/8/1N6/8/7p/6P1/6K1 b - - 0 1", "h7h6 g2h3 a7a6 b5c7")  # gxh3 takes a pawn
+
+
+class TestExpectedDifference:
+    @pytest.mark.parametrize(("puzzle", "fork_takes", "first_takes"), [
+        (FORK_TAKES, True, True),       # the forking move is the first solution move and takes a piece
+        (EARLIER_TAKES, False, True),   # a piece is taken before the fork: newly counted by the amendment
+        (NEITHER, False, False),
+        (EARLIER_TAKES_PAWN, False, False),  # a pawn is not a piece for rule 2
+    ])
+    def test_the_forking_move_and_the_first_solution_move(self, puzzle, fork_takes, first_takes):
+        fen, moves = puzzle
+        assert classify_puzzle(fen, moves, "fork") == {"category": "knightFork", "forkCapturesPiece": fork_takes}
+        assert first_solution_move_captures(fen, moves) is first_takes
+
+    def test_a_short_or_illegal_line_takes_nothing(self):
+        assert not first_solution_move_captures(NEITHER[0], "h7h6")
+        assert not first_solution_move_captures(NEITHER[0], "h7h6 b5b8")
+
+    @pytest.mark.parametrize(("puzzle", "row"), [
+        (FORK_TAKES, "hangingByRule2"), (EARLIER_TAKES, "hangingByRule2"), (NEITHER, "hangingPiece"),
+        (EARLIER_TAKES_PAWN, "hangingPiece")])
+    def test_a_hanging_piece_finding_is_the_expected_difference_in_both_capture_cases(self, puzzle, row):
+        fen, moves = puzzle
+        sample = {"puzzles": [{"id": "p", "fen": fen, "moves": moves}]}
+        result = {"id": "p", "category": "knightFork", "classification": "BLUNDER",
+                  "forkCapturesPiece": classify_puzzle(fen, moves, "fork")["forkCapturesPiece"],
+                  "findings": [{"motif": "HANGING_PIECE"}]}
+        assert list(classes(with_first_move_captures([result], sample), "knightFork")) == [row]
 
 
 class TestWilson:

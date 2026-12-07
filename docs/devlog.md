@@ -4,6 +4,54 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-07: Detector cards, puzzle test split, README results, phase 1 (#141, PR #150)
+
+**Goal:** slice D of the detector evaluation (#124), phase 1. Publish the puzzle results with their limits: widen the knight-fork expected difference, run the puzzle test split once, and write the detector cards, the rerun procedure and a README results section. The hand-label precision and recall are phase 2, after #140 phase 2. The detectors and the production code are unchanged.
+
+**Changes:**
+- **ADR 0009, fourth amendment:** on a knight-fork puzzle, a `HANGING_PIECE` finding is the expected difference (rule 2) when the first solution move, or the forking move, captures a knight, bishop, rook or queen.
+- **`tools/detector-eval`:**
+  - `evallib.first_solution_move_captures`, and `report.py --sample` to read each puzzle's moves;
+  - `run.py` reads the commit and the tree state once, before the test split's ledger entry is written;
+  - 9 new tests.
+- **Development report** regenerated from the saved run. Only the knight-fork rows change.
+- **Test split:** `results/2026-12-07-test/` (report and run record), and the ledger entry `lichess-puzzles`, `hanging-0.4+knight-fork-0.1`.
+- **`docs/detectors/`:** a card per detector version, and an index with the rerun checklist.
+- **README:** "How well do the detectors work?".
+- **CHANGELOG:** one line under Unreleased.
+
+**Decisions:**
+- **The expected difference also keeps the old case** (the forking move itself captures), so it is a widening. "First solution move or forking move", rather than the first solution move alone, which would have dropped a capturing fork made later in the line.
+- **The development report was regenerated, not re-run:** the saved per-position results plus the sample's moves were enough.
+- **Before and after, knight-fork rows (development, 403 puzzles):**
+  - the expected-difference row went from 2 (0%, 95% CI 0–2%) to 26 (6%, 4–9%);
+  - "`HANGING_PIECE`, other" went from 24 (6%, 4–9%) to 0 (0%, 0–1%);
+  - agreement counting the expected difference went from 205 (51%, 46–56%) to 229 (57%, 52–62%);
+  - nothing else changed.
+- **The `run.py` fix:** it read git status again after writing the ledger, so a clean test run would have been recorded as having local changes. It was fixed before the test run.
+- **Compose for the test run:** only the analysis service, with a port override file outside the repository (the compose file publishes no port). The image is the Dockerfile's last stage, the same runtime image the harness README builds. The backend was not started, so its background jobs did not compete for the CPU. The rerun checklist keeps the harness's `docker build`/`docker run` commands, which need no override file.
+- **Cards in `docs/detectors/`, one file per detector version:** `docs/` holds the reader-facing documents beside the ADRs, while the `tools/` READMEs explain how to run the tools. A new version gets a new card, and the old card stays as its record.
+- **Rerun procedure in the cards' index,** linking ADR 0009 for the method rather than repeating it.
+- **A CHANGELOG line:** the results are user-visible documentation, and #141's acceptance criteria ask for one.
+
+**Verification:**
+- **Unit tests:** detector-eval 31 pass, hand-labels 26 pass. The handcrafted puzzles cover a capture by the forking move, a capture earlier in the solution, neither, and a pawn taken earlier (not counted).
+- **Test run:** 4,789 puzzles in 2,050 s (0.43 s each), 0 failed. Commit `addab28`, clean tree; Stockfish 19, depth 16, 1 thread, 64 MB.
+- **Test split, agreement with Lichess themes:**
+  - `hangingPiece`: 771 of 1,443 (53%, 95% CI 51–56%);
+  - knight fork: 786 of 1,585 (50%, 47–52%), or 878 (55%, 53–58%) counting the expected difference ("other": 0);
+  - neither: 1,309 of 1,418 (92%, 91–94%).
+- **Development and test** agree within their intervals on every row.
+
+**Open points / risks:**
+- **Phase 2 (after #140 phase 2):**
+  - the hand-label precision and recall in both cards and in the README;
+  - the hand-label commands in the rerun checklist;
+  - a way to give the labelled positions a new detector version's verdicts without drawing a new sample (`draw_sample.py` draws from the firings, so a new version would change the sample).
+- **The PR stays draft** until the hand-label sections are filled.
+
+**Links:** #141, #124, ADR 0009, PR #144, PR #150.
+
 ## 2026-12-06: Hand labels: 50% development share, named seeds, unsure flag (#140, PR #149)
 
 **Goal:** fix four points from the #147 report before any position is labelled. The detectors and the production code stay unchanged.
