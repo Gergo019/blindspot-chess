@@ -1,3 +1,11 @@
 {
-  "testRuns": []
+  "testRuns": [
+    {
+      "set": "lichess-puzzles",
+      "detectors": "hanging-0.4+knight-fork-0.1",
+      "date": "2026-12-07",
+      "commit": "addab285a9e29240262ccf5c12e1fc83d344e35a",
+      "dirty": false
+    }
+  ]
 }
