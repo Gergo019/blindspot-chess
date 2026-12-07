@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- How well the detectors work: a results section in the README and a detector card for `hanging-0.4` and `knight-fork-0.1` ([docs/detectors](docs/detectors/README.md), #141). For now it covers agreement with Lichess puzzle themes, on the development and the test split, with counts and 95% intervals; precision and recall from hand-labelled games follow (#140).
+
 ## [0.3.0] - 2026-12-06
 
 The learning journey and the second motif: lessons of "Find a safe move" puzzles made from your own hanging pieces, with a mastery check, and allowed knight forks in the findings and the blind-spot report.
