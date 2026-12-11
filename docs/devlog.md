@@ -4,6 +4,44 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-11: CI resilience against Maven Central 429 and the frontend health race (#155, PR #156)
+
+**Goal:** stop "Docker Compose stack" and "End-to-end (Playwright)" failing on two flakes that the change under test cannot cause. Production behaviour is unchanged.
+
+**Changes:**
+- **`backend/Dockerfile`, build stage:** `dependency:go-offline` is retried up to three times, after 60, 120 and 240 s, each with `-U`, instead of once after 30 s (#71). It fails with a clear message after the third retry.
+- **`ci.yml`, compose job:** the frontend's single `healthy` assertion becomes a wait of up to 120 s that fails with the container's health log.
+
+**Decisions:**
+- **Evidence first:** all 263 CI runs since 2026-11-12, every attempt, read from the job logs. 14 failed jobs:
+  - 8 Maven Central 429;
+  - 2 Maven "not found";
+  - 2 frontend not yet healthy;
+  - 2 an e2e test (`findings.spec.ts:64`, 2026-11-28), which is not part of these flakes.
+
+  Every Maven failure was on the Spring Boot parent POM in the Docker build, never in the backend job.
+- **The task assumed the Docker build had no retry; it has had one since #71.** The logs show why it was not enough: in all 7 Maven failures since then (6 × 429, 1 × not found), the retry ran and failed again. A 429 lasted beyond about 90 s (Maven's own retries about 30 s, the pause 30 s, the `-U` retry about 30 s). So the pauses grow instead.
+- **Docker only (Gergo's decision):** the backend job keeps its single retry; it never failed in the evidence.
+- **Pauses 60, 120 and 240 s:** about 9 minutes in the worst case. The e2e job's median is 8.8 min (maximum 9.4 over the last 25 green runs), against a 30-minute limit, so it still fits. More retries, or a mirror, were not wanted.
+- **No BuildKit cache mount:** on GitHub-hosted runners each job starts with an empty BuildKit cache, so a cache mount would not cut a single request. Keeping it between runs needs a `type=gha` export through a new action, which #25 measured at about 0.8 min saved per run and rejected.
+- **Only the frontend assertion changes:**
+  - the analysis-service assertion cannot hit this race: the backend depends on the analysis service being healthy, and the step polls the backend first;
+  - the e2e job has no health assertion.
+- **Job names unchanged,** so the required checks still match.
+
+**Verification:**
+- **The shell logic, extracted verbatim,** run in `debian:bookworm-slim` (pinned) with stub `mvn`, `docker` and `sleep`; the Dockerfile under dash, the CI step under `bash -e`. 7 of 7 cases pass:
+  - Dockerfile: succeeds first time; fails once, then succeeds; fails three times, then succeeds; always fails (exit 1 with the message);
+  - health wait: healthy at once; starting once, then healthy; never healthy (exit 1 with `::error::` and the health log).
+- **The backend image** builds and runs as before (`/app/app.jar`, user 1001).
+- **Not testable here:** a real Maven Central 429.
+
+**Open points / risks:**
+- **A 429 lasting longer than about 8 minutes would still fail.** A rerun later is then the answer, as before.
+- **The e2e test failure at `findings.spec.ts:64`** (2 runs on 2026-11-28) is a different flake, not handled here.
+
+**Links:** #155, #70, #71, #25, PR #156.
+
 ## 2026-12-11: THIRD_PARTY_NOTICES after the frontend dependency bump (#153, PR #154)
 
 **Goal:** bring `THIRD_PARTY_NOTICES.md` back in line with the frontend after Dependabot PR #152, which bumped react-chessboard from 5.12.1 to 5.12.4. Documentation only.
