@@ -5,11 +5,18 @@
 FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /build
 COPY pom.xml .
-# One retry, with -U to get past Maven's cached "not found": Maven Central has briefly answered "not
-# found" for existing artifacts (#70).
-RUN mvn -B -q dependency:go-offline \
-    || (echo "Dependency resolution failed; retrying once in 30 s with -U (#70)" \
-        && sleep 30 && mvn -B -q -U dependency:go-offline)
+# Up to three retries after 60, 120 and 240 s, with -U to get past Maven's cached "not found": Maven Central
+# has briefly answered "not found" (#70) and "429 Too Many Requests" (#155) for existing artifacts. A 429
+# outlasted one retry after 30 s (Maven's own retries plus the pause, about 90 s), so the pauses grow.
+RUN mvn -B -q dependency:go-offline || { \
+      for pause in 60 120 240; do \
+        echo "Dependency resolution failed; retrying in ${pause} s with -U (#70, #155)"; \
+        sleep "$pause"; \
+        mvn -B -q -U dependency:go-offline && exit 0; \
+      done; \
+      echo "Dependency resolution still failed after 3 retries (#155)"; \
+      exit 1; \
+    }
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 
