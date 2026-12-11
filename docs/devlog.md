@@ -4,6 +4,33 @@ A chronological record of what was done, why, and what to change if something br
 
 Entry format: Goal, Changes, Decisions (with the reason and the alternative rejected), Verification, Open points / risks, Links.
 
+## 2026-12-11: THIRD_PARTY_NOTICES after the frontend dependency bump (#153, PR #154)
+
+**Goal:** bring `THIRD_PARTY_NOTICES.md` back in line with the frontend after Dependabot PR #152, which bumped react-chessboard from 5.12.1 to 5.12.4. Documentation only.
+
+**Changes:**
+- **react-chessboard:** 5.12.1 → 5.12.4.
+- **Cburnett pieces:** "as bundled in react-chessboard 5.12.1" → "5.12.4".
+- **Unchanged:** every other listed version (chess.js 1.4.0, Inter 5.3.0, React and React DOM 19.3.1, scheduler 0.28.0, tslib 2.9.1), the rows, and the licence lines.
+
+**Decisions:**
+- **The pieces row names 5.12.4 only because the check found nothing changed.** The licence and the piece definitions are byte-identical, so the Commons match recorded in ADR 0007 still holds. The alternative was leaving the row at 5.12.1 until the pieces were matched against Commons again.
+- **Historical mentions of 5.12.1 stay:** ADR 0007 ("when this was written") and the devlog entries of 2026-11-16.
+- **No CHANGELOG entry:** documentation only.
+
+**Verification:**
+- **#152 in the lockfile:** react-chessboard is the only runtime package whose version changed. No runtime package was added or removed.
+- **5.12.1 against 5.12.4:** both fetched with `npm pack --ignore-scripts` into an empty directory outside the repository, and compared as text by a script kept in another directory. Nothing from the packages was run. The 5.12.4 tarball matches the lockfile's integrity hash.
+  - **LICENSE:** byte-identical (MIT, Ryan Gregory, 2022).
+  - **`license` field:** `MIT` in both.
+  - **Pieces:** the `defaultPieces` object (12 pieces) in `dist/index.esm.js` and `dist/index.js` is byte-identical. The package ships no separate SVG files.
+- **What else changed in 5.12.4:** only the version and behaviour fixes in the builds.
+
+**Open points / risks:**
+- **Each react-chessboard bump needs the same check:** Dependabot will propose more. The pieces live in the build, not in separate files, so the check compares the `defaultPieces` object.
+
+**Links:** #153, #152, ADR 0007, PR #154.
+
 ## 2026-12-07: Detector cards, puzzle test split, README results, phase 1 (#141, PR #150)
 
 **Goal:** slice D of the detector evaluation (#124), phase 1. Publish the puzzle results with their limits: widen the knight-fork expected difference, run the puzzle test split once, and write the detector cards, the rerun procedure and a README results section. The hand-label precision and recall are phase 2, after #140 phase 2. The detectors and the production code are unchanged.
